@@ -40,8 +40,8 @@ self-exile (1164); the Despensers (1321).
 Putting a noble or a hostage to death. Kin keep the grudge for generations;
 killing kin, a child or a hostage brings excommunication.
 *Sources:* Gaveston (1312); Thomas of Lancaster (1322); the Despensers (1326);
-Arthur of Brittany (1203, by rumour at John's hand); hostages blinded at
-Bridgnorth and hanged at Bedford-era sieges.
+Arthur of Brittany (1203, by rumour at John's hand); Henry I's granddaughters,
+held as hostages, blinded in reprisal (1119).
 
 ### COERCION and CONSTRAINT
 Magnates force a ruler to yield by threat of arms, or bind him by ordinances to
@@ -65,7 +65,7 @@ passed to Henry of Anjou; Philip II and Ingeborg (1193).
 ### ESCAPE
 Breaking out of captivity.
 *Sources:* Mortimer from the Tower (1323); Empress Mathilde across the ice from
-Oxford (1142); Richard I's ransom rather than escape is the counter-example.
+Oxford (1142).
 
 ### CHURCH
 Excommunication for killing kin, children or hostages, or for adultery; penance
@@ -96,7 +96,8 @@ the Treaty of Falaise (1174).
 ### The upstart multiplier
 Favour shown to someone of low rank or recent arrival costs more with the great
 vassals than the same favour shown to one of their own.
-*Sources:* Gaveston; the Despensers; Hugh de Burgh's fall (1232).
+*Sources:* Gaveston; the Despensers; Peter des Roches and the Poitevins under
+Henry III (1232–34).
 
 ## Betrothals and marriage blocs
 
