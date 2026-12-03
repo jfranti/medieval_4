@@ -155,7 +155,7 @@ export function birth(father: Character, mother: Character) {
   if (used.has(name)) name = pickName(cul, sex);
   const ch = makeChar({
     name, sex, house: father.house, born: year(G.turn), father: father.id, mother: mother.id,
-    liege: isLanded(father) ? father.id : father.liege, traits: randomTraits(3, [...father.traits, ...mother.traits]),
+    liege: isLanded(father) ? father.id : father.liege, native: isLanded(father) ? undefined : father.native ?? mother.native, traits: randomTraits(3, [...father.traits, ...mother.traits]),
     skills: { martial: ri(2, 12), diplomacy: ri(2, 12), stewardship: ri(2, 12), intrigue: ri(2, 12) }, gold: 0, prestige: 0,
   });
   father.children.push(ch.id); mother.children.push(ch.id);

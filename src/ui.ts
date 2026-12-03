@@ -3,6 +3,7 @@ import {
   G, setGame, C, age, has, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, opinionParts, apparentOpinion,
   demeanour, seesThrough, income, demesneLimit, realmCounties, tierOf, titlesOf, styleOf, rank, kin, houseHead,
   countyIncome, countyLevy, fmt, councilSkill, isAbove, adjacentCounties, memStrength, primaryTitle, why, homageOwed, homageDue, CULTURES, cultureOf,
+  marriageBloc,
 } from './core';
 import * as A from './actions';
 import { newGame, START_HOUSES } from './setup';
@@ -199,7 +200,9 @@ function charView(id: number): string {
   const fam = [
     c.father !== undefined ? `Father ${cl(c.father)}` : '', c.mother !== undefined ? `Mother ${cl(c.mother)}` : '',
     c.spouse !== undefined ? `Spouse ${cl(c.spouse)}` : '', c.children.length ? `Children ${c.children.map(cl).join(', ')}` : '',
+    (() => { const b = marriageBloc(id); return b.length ? `Joined by marriage to ${b.map(x => `${cl(x.c)} <small>(${esc(x.text.toLowerCase())})</small>`).join(', ')}` : ''; })(),
   ].filter(Boolean).join('<br>');
+  const nat = c.native !== undefined ? G.counties.find(k => k.id === c.native) : undefined;
   const ks = countiesOf(id); const ts = titlesOf(id);
   // strongest feelings this person has: the people they love and hate
   const known = seesThrough(P, id);
@@ -208,7 +211,7 @@ function charView(id: number): string {
   return `<div class="pv">
     <div class="ph">${shield(c.house, 46)}<div><h2>${esc(c.name)}${c.epithet ? ' ' + esc(c.epithet) : ''} <small>${c.alive ? age(c) : `† ${c.died}`}</small></h2>
       <p>${esc(t.title)}${ts.length ? ` of ${ts.map(x => esc(x.short)).join(' and ')}` : ''} · House of ${esc(G.houses[c.house].name)}${c.prisonerOf !== undefined ? ` · <b class="neg">prisoner of ${cl(c.prisonerOf)}</b>` : ''}${c.wounded ? ' · wounded' : ''}</p>
-      <p>${c.liege !== undefined ? `${isLanded(c) ? 'Vassal' : 'Courtier'} of ${cl(c.liege)}` : 'Independent'}${ks.length ? ` · holds ${ks.map(kl).join(', ')}` : ''}</p></div></div>
+      <p>${nat ? `Of a ${esc(nat.name)} family · ` : ''}${c.liege !== undefined ? `${isLanded(c) ? 'Vassal' : 'Courtier'} of ${cl(c.liege)}` : 'Independent'}${ks.length ? ` · holds ${ks.map(kl).join(', ')}` : ''}</p></div></div>
     <div class="traits">${c.traits.map(tr => `<span class="tr" title="${esc(TRAIT_INFO[tr].desc)}">${TRAIT_INFO[tr].label}</span>`).join('')}<span class="tr" title="Culture">${esc(CULTURES[cultureOf(c)]?.name ?? cultureOf(c))}</span>${c.bastard ? '<span class="tr" title="Acknowledged, but cannot inherit">Bastard</span>' : ''}</div>
     <div class="skills">${(['martial', 'diplomacy', 'stewardship', 'intrigue'] as const).map(s => `<span><small>${s}</small><b>${c.skills[s]}</b></span>`).join('')}
       <span><small>gold</small><b>${Math.floor(c.gold)}</b></span><span><small>prestige</small><b>${Math.round(c.prestige)}</b></span></div>
@@ -343,6 +346,8 @@ function countyView(id: number): string {
   const lords = G.counties.filter(x => x.within === k.id);
   return `<div class="cv"><h2>${esc(k.seat)} <small>${esc(parent ? `Lordship in ${parent.name}` : k.name)}</small></h2>
     ${parent ? `<p class="fine">A lordship within ${esc(parent.name)} (${kl(parent)}). Its lord answers to his own liege, not to whoever holds the county.</p>` : ''}
+    ${(() => { const fam = living().filter(x => x.native === k.id && !isLanded(x)); const hs = [...new Set(fam.map(x => x.house))];
+      return hs.length ? `<p class="fine">Families of ${esc(k.name)}: ${hs.map(hh => `${esc(G.houses[hh].name)} (${fam.filter(x => x.house === hh).map(cl).join(', ')})`).join('; ')}</p>` : ''; })()}
     ${lords.length ? `<p class="fine">Lordships within: ${lords.map(x => `${kl(x)} (${cl(C(x.holder))})`).join(', ')}</p>` : ''}
     ${seatOf ? `<p class="seat">Ducal seat of the ${esc(seatOf.name)}${seatOf.tier === 4 ? ' (royal seat)' : ''}</p>` : ''}
     <p>Held by ${shield(hd.house, 16)} ${cl(hd)}, ${esc(styleOf(hd))}</p>
@@ -403,6 +408,7 @@ function realmView(): string {
     ${homageBlock(P)}
     ${wars ? `<h3>Wars</h3>${wars}` : ''}
     <h3>Council</h3><div class="council">${council}</div>
+    ${(() => { const b = marriageBloc(P); return b.length ? `<h3>Joined by marriage</h3><p class="fine">Lords who may ride to your aid, and think twice before fighting you.</p><ul class="rels">${b.map(x => `<li>${shield(x.c.house, 14)} ${cl(x.c)} <small>${esc(x.text)} · ${esc(primaryTitle(x.c.id)?.short ?? countiesOf(x.c.id)[0]?.seat ?? '')}</small> ${sgn(opinion(x.c.id, P))}</li>`).join('')}</ul>` : ''; })()}
     <h3>Vassals</h3>${vrows ? `<div class="scroll"><table class="vt"><thead><tr><th>Lord</th><th class="num">Counties</th><th>Demeanour</th><th>Wants</th></tr></thead><tbody>${vrows}</tbody></table></div>` : '<p class="fine">You have no vassals. Grant land to kin or courtiers to make some.</p>'}
     ${court.length ? `<h3>Your court</h3><p class="fam">${court.map(x => `${cl(x)} <small>${age(x)}</small>`).join(', ')}</p>` : ''}
     ${plotsMine || plotsVs ? `<h3>Plots</h3><ul>${plotsMine}${plotsVs}</ul>` : ''}

@@ -1,7 +1,7 @@
 import { War, Army, Retinue, PendingBattle, County } from './model';
 import {
   G, C, has, opinion, vassalsOf, countiesOf, countyLevy, chance, rnd, ri, log, link, klink, remember, realmCounties,
-  clamp, why, isLanded, tierOf, councilSkill, houseHead, homageDue,
+  clamp, why, isLanded, tierOf, councilSkill, houseHead, homageDue, marriageBloc, isAbove, affinity,
 } from './core';
 import { perform, sever } from './actions';
 import { killChar } from './life';
@@ -69,6 +69,19 @@ export function raiseArmy(w: War, side: 'att' | 'def'): Army {
   if (side === 'def' && dl !== undefined && dl !== enemy && C(dl)?.alive && opinion(dl, leader) > 10 && !G.wars.some(x => x !== w && (x.attacker === dl || x.defender === dl))) {
     if (!allies.includes(dl)) { allies.push(dl); log(`${link(dl)} rides to the defence of ${link(leader)}.`, 'war', [dl, leader]); }
     add(dl);
+  }
+  // kin by marriage: a father-in-law rides for his daughter's husband, a lord for the man his son wed into
+  for (const b of marriageBloc(leader)) {
+    const id = b.c.id, foes = side === 'att' ? w.defenders : w.attackers;
+    if (id === enemy || seen.has(id) || allies.includes(id) || foes.includes(id) || b.c.prisonerOf !== undefined) continue;
+    if (isAbove(enemy, id) || isAbove(id, enemy) || G.wars.some(x => x !== w && [...x.attackers, ...x.defenders].includes(id))) continue;
+    const torn = marriageBloc(enemy).some(x => x.c.id === id);
+    const op = opinion(id, leader), need = (side === 'def' ? 20 : 35) + (torn ? 25 : 0) - (opinion(id, enemy) < -30 ? 15 : 0);
+    if (op < need || !chance(side === 'def' ? 0.7 : 0.45)) continue;
+    allies.push(id); add(id);
+    const f = affinity(b.c, C(leader)), pos = b.c.sex === 'M' ? 'his' : 'her', t = (f?.text ?? 'kin by marriage').toLowerCase();
+    log(t.startsWith('our') ? `${link(id)} rides to the aid of ${link(leader)}, whose child is wed to ${pos} own.`
+      : `${link(id)} rides to the aid of ${pos} ${t === 'kin by marriage' ? 'kin by marriage' : t} ${link(leader)}.`, 'war', [id, leader]);
   }
   return { leader, side, retinues: rets };
 }

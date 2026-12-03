@@ -568,9 +568,18 @@ export function marry(actor: number, a: number, b: number, force = false): Res {
   }
   A.spouse = b; B.spouse = a;
   const wife = A.sex === 'F' ? A : B, hus = A.sex === 'F' ? B : A;
-  if (!isLanded(wife)) wife.liege = isLanded(hus) ? hus.id : hus.liege;
+  const from = wife.liege, home = isLanded(hus) ? hus.id : hus.liege, oldNative = wife.native;
+  // she goes to her husband's household, and is a daughter of his county from now on
+  if (!isLanded(wife)) { wife.liege = home; wife.native = hus.native; }
   perform('marriage', { actor, target: head.id });
-  log(`${link(A)} married ${link(B)}.`, 'family', [a, b, actor]);
+  const seatOf = (id?: number) => id !== undefined ? countiesOf(id).find(k => k.within === undefined) ?? countiesOf(id)[0] : undefined;
+  const there = seatOf(home);
+  const origin = (oldNative !== undefined ? G.counties.find(k => k.id === oldNative && k.holder === from) : undefined) ?? seatOf(from);
+  const dest = (hus.native !== undefined ? G.counties.find(k => k.id === hus.native) : undefined) ?? there;
+  const moved = !isLanded(wife) && from !== home && dest ? ` She leaves ${origin ? klink(origin) : 'her family'} for his household at ${klink(dest)}.` : '';
+  const hh = houseHead(hus.house), wh = houseHead(wife.house);
+  const joined = hh && wh && hh.id !== wh.id && isLanded(hh) && isLanded(wh) ? ` The houses of ${G.houses[hus.house].name} and ${G.houses[wife.house].name} are joined.` : '';
+  log(`${link(A)} married ${link(B)}.${moved}${joined}`, 'family', [a, b, actor]);
   return ok(`${A.name} and ${B.name} are wed.`);
 }
 

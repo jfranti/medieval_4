@@ -2,7 +2,7 @@ import { Character, CouncilSeat, Plot, Decision, HoldingKind, AmbitionKind } fro
 import {
   G, C, has, age, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, chance, pick, ri, rnd, log, link, klink,
   income, demesneLimit, kin, realmCounties, tierOf, titlesOf, remember, newId, why, houseHead, adjacentCounties,
-  shuffle, countyLevy, isAbove, seesThrough, councilSkill, topLiege, fmt, homageOwed, clamp, cultureDistance, cultureOf,
+  shuffle, countyLevy, isAbove, seesThrough, councilSkill, topLiege, fmt, homageOwed, clamp, cultureDistance, cultureOf, affinity, marriageBloc, bordering,
 } from './core';
 import * as A from './actions';
 import { warTick } from './war';
@@ -17,7 +17,9 @@ const levyOf = (id: number) => realmCounties(id).reduce((s, k) => s + countyLevy
 /** a lord's strength including a liege who would come to their aid */
 const defenceOf = (id: number) => {
   const l = C(id).liege;
-  return levyOf(id) + (l !== undefined && opinion(l, id) > 10 ? countiesOf(l).reduce((s, k) => s + countyLevy(k), 0) : 0);
+  // kin by marriage who like them may come too: a would-be attacker counts on some of them
+  const bloc = marriageBloc(id).filter(b => b.c.id !== l && opinion(b.c.id, id) > 20).reduce((s, b) => s + levyOf(b.c.id) * 0.5, 0);
+  return levyOf(id) + bloc + (l !== undefined && opinion(l, id) > 10 ? countiesOf(l).reduce((s, k) => s + countyLevy(k), 0) : 0);
 };
 
 /**
@@ -43,11 +45,13 @@ export function warResolve(actor: number, target: number, cause: string | undefi
   let temper = moved.reduce((s, [, v]) => s + v, 0) + (opts.stakes ?? 0);
   const op = opinion(actor, target);
   if (op < -30) temper += 1; if (op < -60) temper += 1; if (op > 20) temper -= 2;
+  const aff = affinity(c, C(target));
+  if (aff) temper -= aff.value >= 15 ? 2 : 1;
   const needed = temper >= 3 ? 0.9 : temper >= 1 ? 1.1 : 1.4;
   const why = [
     `Cause: ${cause}`,
     `Reads the odds at ${believed.toFixed(1)} to 1 (in truth ${ratio.toFixed(1)})`,
-    `Temper: ${moved.length ? moved.map(([t, v]) => `${t} ${v > 0 ? '+' : ''}${v}`).join(', ') : 'unremarkable'}${op < -30 ? ', hates them' : op > 20 ? ', likes them' : ''}`,
+    `Temper: ${moved.length ? moved.map(([t, v]) => `${t} ${v > 0 ? '+' : ''}${v}`).join(', ') : 'unremarkable'}${op < -30 ? ', hates them' : op > 20 ? ', likes them' : ''}${aff ? `, but they are kin by marriage (${aff.text.toLowerCase()})` : ''}`,
   ];
   if (temper <= -1 || believed < needed) return { go: false, why };
   return { go: chance(clamp(0.04 + temper * 0.04 + (opts.boldness ?? 0), 0.02, 0.35)), why };
@@ -88,9 +92,26 @@ function homageTick() {
 }
 
 // ------------------------------------------------------------------ season tick
+/** a county's families stay with the land: when it changes hands they come under its new lord's roof */
+function nativesFollowTheLand() {
+  const moved = new Map<number, { k: number; n: number }>();
+  for (const c of living()) {
+    if (c.native === undefined || isLanded(c) || c.prisonerOf !== undefined) continue;
+    const k = G.counties.find(x => x.id === c.native); if (!k || c.liege === k.holder) continue;
+    if (c.liege !== undefined && countiesOf(c.liege).some(x => x.id === k.id)) continue;
+    // married into another household elsewhere: no longer of this land
+    const sp = c.spouse !== undefined ? C(c.spouse) : undefined;
+    if (sp?.alive && sp.native !== c.native) { c.native = sp.native; continue; }
+    const old = c.liege; c.liege = k.holder;
+    if (old !== undefined && C(old)?.alive && cultureDistance(cultureOf(c), cultureOf(C(k.holder))) >= 2) remember(c.id, { about: k.holder, text: `Took ${k.name} from our lord`, value: -15, fade: 40 });
+    const m = moved.get(c.house) ?? { k: k.id, n: 0 }; m.n++; moved.set(c.house, m);
+  }
+  for (const [h, m] of moved) { const k = G.counties.find(x => x.id === m.k)!; log(`The ${G.houses[h].name} family of ${k.name} now serve ${link(k.holder)} at ${klink(k)}.`, 'politics', [k.holder]); }
+}
 export function endSeason() {
   if (G.over || G.pendingBattle) return;
   repairHierarchy();
+  nativesFollowTheLand();
   // economy
   for (const c of living()) if (isLanded(c)) {
     c.gold = Math.round((c.gold + income(c.id) - A.upkeep(c.id) - A.castleUpkeep(c.id)) * 10) / 10;
@@ -262,11 +283,26 @@ export function prospect(x: Character): number {
   if (isLanded(x)) v += countiesOf(x.id).length * 15;
   return v;
 }
+/** a match with a neighbouring or powerful house joins their lands to ours in a bloc */
+function bindingValue(head: Character, x: Character): number {
+  const th = houseHead(x.house); if (!th || !isLanded(th) || !isLanded(head)) return -cultureDistance(cultureOf(head), cultureOf(x)) * 15;
+  let v = 0;
+  if (bordering(head.id, th.id)) v += 20;                                            // a neighbour
+  if (marriageBloc(head.id).some(b => b.c.id === th.id)) v -= 10;                     // already joined
+  const rivals = G.wars.filter(w => [w.attacker, w.defender].includes(head.id)).map(w => w.attacker === head.id ? w.defender : w.attacker);
+  if (rivals.some(r => opinion(th.id, r) < -20)) v += 15;                            // the enemy of my enemy
+  if (has(head, 'ambitious') || has(head, 'deceitful')) v *= 1.3;
+  // matches are made among people who share a tongue, and mostly among neighbours
+  v -= cultureDistance(cultureOf(head), cultureOf(x)) * 15;
+  const near = countiesOf(head.id)[0], far = countiesOf(th.id)[0];
+  if (near && far) v -= Math.max(0, Math.hypot((near.lon - far.lon) * 0.7, near.lat - far.lat) - 3) * 6;
+  return Math.round(v);
+}
 function arrangeMarriage(head: Character) {
   const singles = living().filter(x => x.house === head.house && x.spouse === undefined && age(x) >= 16 && age(x) <= 40 && x.prisonerOf === undefined && (isLanded(head) || head.house === G.playerHouse));
   const s = pick(singles); if (!s) return;
   const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && age(x) >= 16 && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined);
-  const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + realmCounties(houseHead(x.house)?.id ?? x.id).length * 4 + (isLanded(x) ? 30 : 0) + prospect(x) }))
+  const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + realmCounties(houseHead(x.house)?.id ?? x.id).length * 4 + (isLanded(x) ? 30 : 0) + prospect(x) + bindingValue(head, x) }))
     .filter(o => o.w >= 0).sort((a, b) => b.w - a.w).slice(0, 4);
   const pickd = scored.length ? pick(scored).x : undefined; if (!pickd) return;
   const theirHead = houseHead(pickd.house);

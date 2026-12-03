@@ -166,6 +166,45 @@ export function kin(a: Character, b: Character): 'spouse' | 'parent' | 'child' |
   if (a.house === b.house) return 'house';
   return null;
 }
+/** living blood kin one step away: parents, siblings, children */
+export function closeKin(c: Character): Character[] {
+  const out = new Set<number>();
+  for (const p of [c.father, c.mother]) if (p !== undefined) { out.add(p); for (const s of C(p)?.children ?? []) out.add(s); }
+  for (const ch of c.children) out.add(ch);
+  out.delete(c.id);
+  return [...out].map(C).filter(x => x?.alive);
+}
+const g3 = (c: Character, m: string, f: string) => c.sex === 'M' ? m : f;
+/** ties by marriage: a living couple joins the two families, and each side's close kin to the other's.
+ *  Returns how `a` sees `b`, or null if no marriage joins them. */
+export function affinity(a: Character, b: Character): { text: string; value: number } | null {
+  if (a.house === b.house || kin(a, b)) return null;
+  let best: { text: string; value: number } | null = null;
+  const take = (text: string, value: number) => { if (!best || value > best.value) best = { text, value }; };
+  for (const m of [a, ...closeKin(a)]) {
+    const s = m.spouse !== undefined ? C(m.spouse) : undefined; if (!s?.alive || s.id === a.id) continue;
+    const near = s.id === b.id || closeKin(s).some(x => x.id === b.id);
+    if (!near) continue;
+    const mIsChild = a.children.includes(m.id), mIsSib = m.id !== a.id && !mIsChild && m.id !== a.father && m.id !== a.mother;
+    if (m.id === a.id) take(b.father === s.id || b.mother === s.id ? 'Stepchild' : s.father === b.id || s.mother === b.id ? g3(b, 'Father-in-law', 'Mother-in-law') : g3(b, 'Brother-in-law', 'Sister-in-law'), 15);
+    else if (mIsChild) take(s.id === b.id ? g3(b, 'Son-in-law', 'Daughter-in-law') : (s.father === b.id || s.mother === b.id) ? 'Our children are wed' : 'Kin by marriage', s.id === b.id || s.father === b.id || s.mother === b.id ? 15 : 8);
+    else if (mIsSib) take(s.id === b.id ? g3(b, 'Brother-in-law', 'Sister-in-law') : 'Kin by marriage', s.id === b.id ? 12 : 6);
+  }
+  return best;
+}
+/** the landed lords of other houses this ruler is joined to by marriage: the makings of a power bloc */
+export function marriageBloc(id: number): { c: Character; text: string; value: number }[] {
+  const a = C(id); if (!a) return [];
+  const seen = new Set<number>(); const out: { c: Character; text: string; value: number }[] = [];
+  for (const m of [a, ...closeKin(a)]) {
+    const s = m.spouse !== undefined ? C(m.spouse) : undefined; if (!s?.alive) continue;
+    for (const b of [s, ...closeKin(s)]) {
+      if (seen.has(b.id) || b.id === id || !isLanded(b)) continue; seen.add(b.id);
+      const f = affinity(a, b); if (f) out.push({ c: b, ...f });
+    }
+  }
+  return out;
+}
 export function houseMembers(h: number) { return living().filter(c => c.house === h); }
 
 /** the house head: oldest landed man, else most-landed, else eldest member */
@@ -209,6 +248,12 @@ export function opinionParts(of: number, about: number): OpinionPart[] {
   else if (k === 'parent' || k === 'child') parts.push({ text: k === 'parent' ? 'Parent' : 'Child', value: 25 });
   else if (k === 'sibling') parts.push({ text: 'Sibling', value: 10 });
   else if (k === 'house') parts.push({ text: 'Same house', value: 5 });
+  else { const f = affinity(a, b); if (f) parts.push(f); }
+  // a family of the county and the lord over it
+  if (a.native !== undefined && a.liege === about && !isLanded(a)) {
+    const k0 = G.counties.find(x => x.id === a.native);
+    if (k0?.holder === about) parts.push(cultureDistance(cultureOf(a), cultureOf(b)) >= 2 ? { text: `A stranger rules ${k0.name}`, value: -10 } : { text: `Lord of ${k0.name}`, value: 5 });
+  }
   // trait affinities
   let tv = 0;
   for (const t of a.traits) { if (b.traits.includes(t)) tv += 5; if (b.traits.includes(TRAIT_OPP[t])) tv -= 5; }

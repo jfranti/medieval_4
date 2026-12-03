@@ -234,6 +234,18 @@ const WITHIN: Record<string, string> = {
   Roxburgh: 'Edinburgh', Kirkcudbright: 'Glasgow', Lochmaben: 'Glasgow', Perth: 'Dunfermline', Aberdeen: 'Elgin',
 };
 
+/** a family native to each county, named for a castle or place within it */
+const NATIVE: Record<string, string> = {
+  Poitiers: 'Parthenay', Saintes: 'Taillebourg', Limoges: 'Comborn', Périgueux: 'Bergerac', Clermont: 'Montboissier',
+  Bordeaux: 'Blanquefort', Auch: 'Fézensac', Morlaàs: 'Lescun', Angers: 'Craon', 'Le Mans': 'Bellême', Nantes: 'Clisson',
+  Bourges: 'Déols', Orléans: 'Le Puiset', Paris: 'Montlhéry', Troyes: 'Brienne', Chartres: 'Gallardon', Rouen: 'Tancarville',
+  Boulogne: 'Guînes', Dijon: 'Vergy', Chalon: 'Brancion', Nevers: 'Donzy', Besançon: 'Salins', Toulouse: "L'Isle-Jourdain",
+  Rodez: 'Séverac', Carcassonne: 'Termes', Narbonne: 'Minerve', Barcelona: 'Montcada', Urgell: 'Cardona', Perpignan: 'Castellnou',
+  Pamplona: 'Aibar', Zaragoza: 'Luna', Jaca: 'Atarés', Nájera: 'Haro', Soria: 'Almazán', León: 'Froilaz', Burgos: 'Castro',
+  Toledo: 'Guzmán', London: 'Mandeville', Winchester: 'Port', Gloucester: 'Berkeley', Huntingdon: 'Quincy', Chester: 'Montalt',
+  York: 'Percy', Carlisle: 'Lucy', Bamburgh: 'Umfraville', Edinburgh: 'Dunbar', Glasgow: 'Lennox', Dunfermline: 'Abernethy', Elgin: 'Ross',
+};
+
 const PEOPLE: CharSpec[] = [
   // France
   { key: 'lo6', name: 'Louis', house: 'France', born: 1081, epithet: 'le Gros', traits: ['brave', 'honest', 'ambitious'], skills: sk(12, 9, 10, 6), gold: 200, prestige: 800, spouse: 'adq' },
@@ -464,6 +476,24 @@ export function newGame(seed: number, startKey: string): Game {
     const knights = g.counties.filter(k => k.holder === c.id).length >= 2 ? 2 : chance(0.4) ? 1 : 0;
     for (let i = 0; i < knights; i++) {
       makeChar({ name: pickName(c.culture, 'M'), house: houseFor(lesserHouse(c.culture)).id, sex: 'M', born: ri(1085, 1105), liege: c.id, skills: randSkills(7) });
+    }
+  }
+  // the families of each county: gentry who belong to the land, at the court of whoever holds it
+  for (const k of g.counties) {
+    if (k.within !== undefined) continue;
+    const name = NATIVE[k.seat]; if (!name) continue;
+    const lord = C(k.holder); const cul = k.culture;
+    const hh = houseFor(name);
+    const head = makeChar({ name: pickName(cul, 'M'), house: hh.id, sex: 'M', born: ri(1072, 1098), liege: lord.id, culture: cul, native: k.id, skills: randSkills(8) });
+    if (chance(0.75)) {
+      const w = makeChar({ name: pickName(cul, 'F'), house: houseFor(lesserHouse(cul)).id, sex: 'F', born: head.born + ri(2, 12), liege: lord.id, culture: cul, native: k.id });
+      head.spouse = w.id; w.spouse = head.id;
+      for (let i = ri(0, 2); i > 0; i--) {
+        const b = w.born + ri(18, 32); if (b > 1124) continue;
+        const sex: Sex = chance(0.5) ? 'M' : 'F';
+        const ch = makeChar({ name: pickName(cul, sex), house: hh.id, sex, born: b, father: head.id, mother: w.id, liege: lord.id, culture: cul, native: k.id, traits: randomTraits(3, [...head.traits, ...w.traits]) });
+        head.children.push(ch.id); w.children.push(ch.id);
+      }
     }
   }
   // seeded grudges & bonds from history

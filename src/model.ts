@@ -50,6 +50,7 @@ export interface Character {
   bastard?: boolean;       // acknowledged, but cannot inherit
   levyLost?: number;      // 0..1 of levies dead or scattered
   raised?: number;        // turn the lord's levies were mustered (undefined = at home)
+  native?: number;        // a family of this county: they stay with the land when its lord changes
 }
 
 export type HoldingKind = 'town' | 'castle' | 'abbey' | 'port';
