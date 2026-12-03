@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Aquitaine Inheritance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE  occasion: a game, rich and atmospheric, but the court ledger must stay legible
+   IDEA   an illuminated cartulary: the house's own book of charters, map and chronicle
+   PICTURE the hand-coloured map of Aquitaine, a third to half of the screen, always visible
+   COLOUR vellum ground, iron-gall ink, ultramarine for your house, vermilion for danger, gold leaf for titles
+   TYPE   Alegreya (scribal display) + Alegreya Sans (ledger text)
+   LAYOUT laptop: header strip, map left, ledger right; phone: header, map, then ledger */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ece1c4,#17130e);--panel:light-dark(#f6efda,#211b14);--ink:light-dark(#21180f,#ece0c4);--muted:light-dark(#6b5a42,#b3a080);
+  --line:light-dark(#cdb98e,#4a3c2a);--blue:light-dark(#22398a,#8ea4ee);--blueb:light-dark(#1b2c6b,#2a3b7a);--red:light-dark(#b02e1c,#f08268);
+  --gold:light-dark(#a87b0e,#e2b848);--pos:light-dark(#2f6d22,#93d27e);--chip:light-dark(#e3d5b2,#2d251b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.08;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:26px;font-weight:700}
+h2 small{font-size:16px;color:var(--muted);font-weight:500}
+h3{font-size:19px;margin:18px 0 6px;color:var(--blue)}
+p{margin:4px 0}
+a.cl,a.kl{color:var(--blue);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 35%,transparent);text-underline-offset:2px}
+a.kl{color:var(--ink);font-weight:500}
+small{color:var(--muted);font-size:13px}
+.pos{color:var(--pos);font-weight:700}.neg{color:var(--red);font-weight:700}
+.fine{color:var(--muted);font-size:14px}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(360px,460px)}
+#top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px max(16px,2vw);background:var(--blueb);color:#f4ead2;border-bottom:3px solid var(--gold)}
+#top small{color:#cdbf9f}
+.who{display:flex;gap:10px;align-items:center;flex:1 1 260px}.who b{font-family:Alegreya,serif;font-size:20px;display:block;line-height:1.1}
+.stats{display:flex;gap:18px;flex-wrap:wrap}.stats span{white-space:nowrap}.stats b{font-size:18px;color:#ffe08a}
+.date{display:flex;align-items:center;gap:12px}.date b{font-family:Alegreya,serif;font-size:19px;white-space:nowrap}
+#left{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#modes{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+#mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;display:block;touch-action:none}
+#right{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+#tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
+.tab{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:12px 12px 9px;font:600 15px "Alegreya Sans",sans-serif;color:var(--muted);cursor:pointer;min-height:44px}
+.tab.on{color:var(--ink);border-bottom-color:var(--red)}
+.dot{font-style:normal;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
+#panel{overflow-y:auto;padding:14px max(16px,1.4vw) 40px;flex:1}
+.btn{font:600 15px "Alegreya Sans",sans-serif;min-height:40px;padding:8px 14px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.btn:hover:not([disabled]){border-color:var(--blue)}
+.btn:focus-visible,.chip:focus-visible,.tab:focus-visible,.opt:focus-visible,.pick:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+#top .btn.primary{background:#c9a227;border-color:#c9a227;color:#1b1206}
+.btn[disabled]{opacity:.55;cursor:not-allowed}.btn small{display:block;font-weight:400;font-size:12px}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:14px}.btn.wide{width:100%;text-align:center;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:20px;padding:6px 12px;font:600 14px "Alegreya Sans",sans-serif;cursor:pointer;min-height:36px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ph{display:flex;gap:12px;align-items:flex-start}.ph p{color:var(--muted)}
+.sh{flex:none}
+.traits{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tr{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:3px;padding:1px 8px;font-size:14px;font-weight:600}
+.skills,.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin:8px 0}
+.skills span,.summary span{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;display:flex;flex-direction:column}
+.skills b,.summary b{font-size:19px;font-variant-numeric:tabular-nums}
+.amb{font-family:Alegreya,serif;font-style:italic;font-size:17px;color:var(--blue)}
+.op{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}.op div{border-left:3px solid var(--gold);padding-left:10px}.op b{font-size:20px;display:block}
+details{margin:6px 0}summary{cursor:pointer;color:var(--blue);font-weight:600}
+ul.why{margin:4px 0;padding-left:18px;font-size:15px}ul.why li{margin:1px 0}
+.rels{list-style:none;padding:0;margin:0}.rels li{padding:4px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+.fam{line-height:1.7}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.hold{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:10px 0}
+.hd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px;display:flex;flex-direction:column;gap:2px}
+.hd b{text-transform:capitalize}.lv{color:var(--gold);letter-spacing:2px}
+.chain{font-size:15px}.chain span{color:var(--muted)}.seat{color:var(--gold);font-weight:700}
+.council{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.council .seat{color:var(--ink);font-weight:400;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+.council small{display:block;text-transform:capitalize}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:4px}
+td{padding:5px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent);vertical-align:top}td small{display:block}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dec{border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--panel));border-radius:4px;padding:10px 12px;margin:6px 0}
+.war{margin:6px 0}.bar{height:8px;background:color-mix(in srgb,var(--red) 35%,var(--bg));border-radius:4px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--blue)}
+ul.log{list-style:none;padding:0;margin:0}ul.log li{padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+ul.log small{display:inline-block;min-width:92px}
+.k-war,.k-battle{border-left:3px solid var(--red);padding-left:8px!important}.k-politics{border-left:3px solid var(--gold);padding-left:8px!important}
+.k-plot{border-left:3px solid #6b3d8f;padding-left:8px!important}.k-you{border-left:3px solid var(--blue);padding-left:8px!important}
+.members{padding-left:18px}
+.codex details{border-bottom:1px solid var(--line);padding:6px 0}.codex summary small{margin-left:6px}.cnt{float:right;color:var(--muted);font-variant-numeric:tabular-nums}
+#sheet{position:fixed;inset:0;background:rgba(15,10,5,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#sheet.on{display:flex}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:6px;max-width:640px;width:100%;max-height:calc(100% - 20px);overflow-y:auto;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.card.start{max-width:760px}.lede{font-size:17px;margin:10px 0 14px}
+.card .x{position:absolute;top:6px;right:8px;background:none;border:0;font-size:28px;color:var(--muted);cursor:pointer;width:44px;height:44px}
+.kicker{color:var(--red);font-weight:700;font-size:14px}
+.rx td small{display:block}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:10px}.opt{text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;font:500 16px "Alegreya Sans",sans-serif;cursor:pointer;min-height:44px}
+.opt small{display:block}.opt:hover{border-color:var(--blue)}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px}
+.pick{display:flex;gap:12px;text-align:left;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:5px;color:var(--ink);cursor:pointer;font:inherit}
+.pick:hover{border-color:var(--red)}.pick b{font-family:Alegreya,serif;font-size:19px;display:block}.pick em{color:var(--red);font-style:normal;font-weight:700;font-size:13px;display:block}.pick small{display:block;font-size:14px;margin-top:2px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--blueb);color:#f4ead2;padding:10px 16px;border-radius:4px;border-left:4px solid var(--gold);opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#battle{position:fixed;inset:0;background:#1d1a12;color:#f1e6cc;display:none;flex-direction:column;z-index:15}
+#battle.on{display:flex}
+.bhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 14px;border-bottom:2px solid #c9a227}
+.bhead b{font-family:Alegreya,serif;font-size:20px}.bhead .row{margin:0}.bhead .btn{background:#2c271b;color:#f1e6cc;border-color:#5a4d33}
+.bbody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 280px;min-height:0}
+#bfield{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+canvas.bf{width:100%;max-height:100%;aspect-ratio:1000/620;object-fit:contain;touch-action:none;border:2px solid #5a4d33;border-radius:4px}
+.bbody aside{border-left:1px solid #5a4d33;padding:10px;overflow-y:auto;font-size:15px}.bbody aside small{color:#c4b48e}
+.bi{border-bottom:1px solid #4a3f2a;padding:6px 0}#bfeed{list-style:none;padding:0;margin:10px 0 0;font-size:14px}#bfeed li{padding:3px 0;color:#ffd6a0}
+.bbody .fine{color:#c4b48e}
+@media (max-width:860px){
+  body{overflow:auto}
+  #app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+  #left{border-right:0}#mapwrap{height:52vh;flex:none}
+  #right{min-height:60vh}#panel{overflow:visible}
+  .bbody{grid-template-columns:1fr;grid-template-rows:auto 1fr}.bbody aside{border-left:0;border-top:1px solid #5a4d33}
+}
+@media (max-width:600px){.cols{grid-template-columns:1fr}.date{width:100%;justify-content:space-between}table{font-size:13px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top"><div class="who"><b>The Aquitaine Inheritance</b></div></header>
+  <section id="left"><div id="modes"></div><div id="mapwrap"><canvas id="map" aria-label="Map of the realms of France, Britain and Iberia. Drag to pan, scroll to zoom"></canvas></div></section>
+  <section id="right"><nav id="tabs"></nav><div id="panel"><p>Loading the charters…</p></div></section>
+</div>
+<div id="sheet"></div>
+<div id="battle"></div>
+<div id="toast" role="status"></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
