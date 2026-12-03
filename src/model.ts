@@ -51,6 +51,10 @@ export interface Character {
   levyLost?: number;      // 0..1 of levies dead or scattered
   raised?: number;        // turn the lord's levies were mustered (undefined = at home)
   native?: number;        // a family of this county: they stay with the land when its lord changes
+  betrothed?: number;     // promised in marriage; wed when both come of age
+  regency?: { guardian: number; since: number; took: number };   // a child ruler's guardian, and what they have skimmed
+  exiled?: { by: number; since: number; from?: number };          // banished: from whose realm, and from which county
+  excommunicated?: number;  // turn of excommunication
 }
 
 export type HoldingKind = 'town' | 'castle' | 'abbey' | 'port';

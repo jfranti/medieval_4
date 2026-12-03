@@ -6,6 +6,7 @@ import {
   marriageBloc,
 } from './core';
 import * as A from './actions';
+import * as F from './family';
 import { newGame, START_HOUSES } from './setup';
 import { endSeason, resolveDecision, AMBITION_TEXT } from './sim';
 import { drawMap, countyAt, MapMode, view, centreOn, MW as MAP_W, MH as MAP_H } from './map';
@@ -199,7 +200,10 @@ function charView(id: number): string {
   const myOp = me ? 0 : opinion(P, id);
   const fam = [
     c.father !== undefined ? `Father ${cl(c.father)}` : '', c.mother !== undefined ? `Mother ${cl(c.mother)}` : '',
-    c.spouse !== undefined ? `Spouse ${cl(c.spouse)}` : '', c.children.length ? `Children ${c.children.map(cl).join(', ')}` : '',
+    c.spouse !== undefined ? `Spouse ${cl(c.spouse)}` : '', c.betrothed !== undefined ? `Betrothed to ${cl(c.betrothed)}` : '',
+    c.regency ? `Ward of ${cl(c.regency.guardian)} <small>(guardian since ${esc(dateStr(c.regency.since))}, has taken ${Math.round(c.regency.took)} gold)</small>` : '',
+    (() => { const ws = living().filter(x => x.regency?.guardian === id); return ws.length ? `Guardian of ${ws.map(cl).join(', ')}` : ''; })(),
+    c.children.length ? `Children ${c.children.map(cl).join(', ')}` : '',
     (() => { const b = marriageBloc(id); return b.length ? `Joined by marriage to ${b.map(x => `${cl(x.c)} <small>(${esc(x.text.toLowerCase())})</small>`).join(', ')}` : ''; })(),
   ].filter(Boolean).join('<br>');
   const nat = c.native !== undefined ? G.counties.find(k => k.id === c.native) : undefined;
@@ -239,12 +243,17 @@ function actionsFor(c: Character): string {
   out.push(btn('Send gift (30)', () => confirmAct('gift', { actor: P, target: c.id }, `Send 30 gold to ${c.name}`, () => A.gift(P, c.id, 30)), free ?? (me.gold < 30 ? 'Not enough gold' : undefined)));
   out.push(btn('Insult', () => confirmAct('insult', { actor: P, target: c.id }, `Insult ${c.name}`, () => A.insult(P, c.id)), free));
   // marriage
-  if (c.spouse === undefined && age(c) >= 15 && c.house !== me.house) {
-    const mine = living().filter(x => x.house === me.house && x.spouse === undefined && x.sex !== c.sex && age(x) >= 15);
-    out.push(btn('Propose a marriage', () => choose(`Marry ${c.name} to…`, mine, x => {
+  if (c.spouse === undefined && c.betrothed === undefined && !c.regency && c.house !== me.house) {
+    const mine = living().filter(x => x.house === me.house && x.spouse === undefined && x.betrothed === undefined && x.sex !== c.sex && (age(x) >= 15 || age(x) >= 1 && age(c) < 30) && Math.abs(age(x) - age(c)) < 16);
+    const young = (x: Character) => age(x) < 15 || age(c) < 15;
+    out.push(btn(age(c) < 15 ? 'Propose a betrothal' : 'Propose a marriage', () => choose(`Promise ${c.name} to…`, mine, x => {
       const w = A.marryWillingness(P, x.id, c.id);
-      return `${esc(x.name)} (${age(x)}) <small>Their answer ${w.score >= 0 ? 'likely yes' : 'likely no'} (${w.score}): ${esc(w.reasons.join(', '))}</small>`;
-    }, x => confirmAct('marriage', { actor: P, target: houseHead(c.house)?.id ?? c.id }, `Marry ${x.name} to ${c.name}`, () => A.marry(P, x.id, c.id))), mine.length ? free : 'No unmarried kin of the right age'));
+      return `${esc(x.name)} (${age(x)}) <small>${young(x) ? 'betrothal' : 'marriage'} · their answer ${w.score >= 0 ? 'likely yes' : 'likely no'} (${w.score}): ${esc(w.reasons.join(', '))}</small>`;
+    }, x => confirmAct(young(x) ? 'betrothal' : 'marriage', { actor: P, target: houseHead(c.house)?.id ?? c.id }, `${young(x) ? 'Betroth' : 'Marry'} ${x.name} to ${c.name}`,
+      () => young(x) ? F.betroth(P, x.id, c.id) : A.marry(P, x.id, c.id))), mine.length ? free : 'No unpromised kin of a suitable age'));
+  }
+  if (c.betrothed !== undefined && (c.house === me.house && houseHead(me.house)?.id === P)) {
+    out.push(btn('Break the betrothal', () => confirmAct('break_betrothal', { actor: P, target: houseHead(C(c.betrothed!).house)?.id ?? c.betrothed! }, `Break ${c.name}'s betrothal to ${C(c.betrothed!).name}`, () => F.breakBetrothal(P, c.id)), free));
   }
   // lord of this person
   if (c.liege === P) {
@@ -400,6 +409,7 @@ function realmView(): string {
   const heir = heirsOf(me)[0];
   return `<div class="rv">
     ${decisions ? `<h3>Matters awaiting you</h3>${decisions}` : ''}
+    ${C(P).regency ? `<p class="amb">You are a child. Your guardian ${cl(C(P).regency!.guardian)} rules in your name until you are ${F.MAJORITY}, and has taken ${Math.round(C(P).regency!.took)} gold from your treasury so far.</p>` : ''}
     <div class="summary"><span><small>Realm</small><b>${realmCounties(P).filter(k => k.within === undefined).length}</b> counties${(() => { const n = realmCounties(P).filter(k => k.within !== undefined).length; return n ? ` · ${n} lordships` : ''; })()}</span><span><small>Your levies</small><b>${countiesOf(P).reduce((s, k) => s + countyLevy(k), 0)}</b></span>
       <span><small>Liege</small>${me.liege !== undefined ? cl(me.liege) : '<b>none</b>'}</span><span><small>Heir</small>${heir ? cl(heir) : '<b class="neg">none!</b>'}</span></div>
     <h3>Your army</h3><div class="acts">${me.raised !== undefined

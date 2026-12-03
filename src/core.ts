@@ -4,7 +4,7 @@ import {
 
 // ---- global state ---------------------------------------------------------
 export let G: Game = null as unknown as Game;
-export function setGame(g: Game) { G = g; }
+export function setGame(g: Game) { G = g; hhTurn = -1; }
 
 // ---- rng (seeded, stored in state) ----------------------------------------
 export function rnd(): number {
@@ -182,10 +182,12 @@ export function affinity(a: Character, b: Character): { text: string; value: num
   let best: { text: string; value: number } | null = null;
   const take = (text: string, value: number) => { if (!best || value > best.value) best = { text, value }; };
   for (const m of [a, ...closeKin(a)]) {
-    const s = m.spouse !== undefined ? C(m.spouse) : undefined; if (!s?.alive || s.id === a.id) continue;
+    const sid = m.spouse ?? m.betrothed, bet = m.spouse === undefined;
+    const s = sid !== undefined ? C(sid) : undefined; if (!s?.alive || s.id === a.id) continue;
     const near = s.id === b.id || closeKin(s).some(x => x.id === b.id);
     if (!near) continue;
     const mIsChild = a.children.includes(m.id), mIsSib = m.id !== a.id && !mIsChild && m.id !== a.father && m.id !== a.mother;
+    if (bet) { take(m.id === a.id ? (s.id === b.id ? 'Betrothed' : 'Kin of my betrothed') : mIsChild ? (s.id === b.id ? "My child's betrothed" : 'Our children are betrothed') : 'Kin by betrothal', m.id === a.id && s.id === b.id ? 10 : mIsChild && s.id !== b.id ? 10 : 5); continue; }
     if (m.id === a.id) take(b.father === s.id || b.mother === s.id ? 'Stepchild' : s.father === b.id || s.mother === b.id ? g3(b, 'Father-in-law', 'Mother-in-law') : g3(b, 'Brother-in-law', 'Sister-in-law'), 15);
     else if (mIsChild) take(s.id === b.id ? g3(b, 'Son-in-law', 'Daughter-in-law') : (s.father === b.id || s.mother === b.id) ? 'Our children are wed' : 'Kin by marriage', s.id === b.id || s.father === b.id || s.mother === b.id ? 15 : 8);
     else if (mIsSib) take(s.id === b.id ? g3(b, 'Brother-in-law', 'Sister-in-law') : 'Kin by marriage', s.id === b.id ? 12 : 6);
@@ -197,7 +199,7 @@ export function marriageBloc(id: number): { c: Character; text: string; value: n
   const a = C(id); if (!a) return [];
   const seen = new Set<number>(); const out: { c: Character; text: string; value: number }[] = [];
   for (const m of [a, ...closeKin(a)]) {
-    const s = m.spouse !== undefined ? C(m.spouse) : undefined; if (!s?.alive) continue;
+    const sid = m.spouse ?? m.betrothed; const s = sid !== undefined ? C(sid) : undefined; if (!s?.alive) continue;
     for (const b of [s, ...closeKin(s)]) {
       if (seen.has(b.id) || b.id === id || !isLanded(b)) continue; seen.add(b.id);
       const f = affinity(a, b); if (f) out.push({ c: b, ...f });
@@ -208,8 +210,15 @@ export function marriageBloc(id: number): { c: Character; text: string; value: n
 export function houseMembers(h: number) { return living().filter(c => c.house === h); }
 
 /** the house head: oldest landed man, else most-landed, else eldest member */
+const hhCache = new Map<number, number | undefined>(); let hhTurn = -1;
 export function houseHead(h: number): Character | undefined {
-  const m = houseMembers(h).filter(c => c.prisonerOf === undefined || true);
+  // cached for the season: re-picked only if the head has died meanwhile
+  if (hhTurn !== G.turn || hhCache.size > 2000) { hhCache.clear(); hhTurn = G.turn; }
+  if (hhCache.has(h)) { const id = hhCache.get(h); const c = id !== undefined ? C(id) : undefined; if (id === undefined || c?.alive && c.house === h) return c; }
+  const r = houseHeadNow(h); hhCache.set(h, r?.id); return r;
+}
+export function houseHeadNow(h: number): Character | undefined {
+  const m = houseMembers(h);
   if (!m.length) return undefined;
   return m.sort((a, b) =>
     realmCounties(b.id).length - realmCounties(a.id).length ||

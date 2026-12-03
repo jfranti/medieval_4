@@ -13,7 +13,7 @@ import { Character, County, Title, CouncilSeat, HoldingKind } from './model';
 import {
   G, C, has, kin, living, isLanded, remember, opinion, vassalsOf, topLiege, tierOf, titlesOf, countiesOf,
   realmCounties, realmMembers, log, link, klink, chance, rnd, clamp, newId, why, gossip, adjacentCounties,
-  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf,
+  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf, marriageBloc, affinity,
 } from './core';
 export { atWar };
 
@@ -212,7 +212,32 @@ export const BASE_TYPES: Record<string, BaseType> = {
   },
 };
 
+// ---- the history set: types drawn from the 12th to 14th centuries (see docs/history-mapping.md)
+Object.assign(BASE_TYPES, {
+  REGENCY: {
+    id: 'REGENCY', label: 'Regency', desc: 'Ruling for a child: guardianship of a minor heir, their lands and their marriage.',
+    prestige: { actor: 15 },
+    reactions: [
+      { group: 'passedOver', value: -12, fade: 40, text: 'Took the guardianship of {target} over me' },
+      { group: 'targetKin', value: -5, fade: 30, text: 'Holds {target} in wardship' },
+    ],
+  },
+  COERCION: {
+    id: 'COERCION', label: 'Coercion', desc: 'Forcing a ruler or guardian to yield by threat of arms.',
+    prestige: { actor: 20, target: -40 },
+    reactions: [
+      { group: 'target', value: -40, fade: 0, text: 'Forced me to yield' },
+      { group: 'peers', value: -6, fade: 30, text: 'Takes by force what is not his' },
+      { group: 'rivalsOfTarget', value: 10, fade: 30, text: 'Humbled {target}' },
+    ],
+  },
+} as Record<string, BaseType>);
+
 export const ACTIONS: Record<string, ActionDef> = {
+  betrothal: { id: 'betrothal', base: 'ALLIANCE', label: 'Arrange a betrothal', scale: 0.6 },
+  break_betrothal: { id: 'break_betrothal', base: 'SLIGHT', label: 'Break a betrothal', scale: 1.5, override: { target: { text: 'Broke the betrothal with my kin', fade: 80 } }, extra: [{ group: 'targetKin', value: -15, fade: 60, text: 'Jilted my kin' }] },
+  appoint_guardian: { id: 'appoint_guardian', base: 'REGENCY', label: 'Take a guardianship' },
+  seize_guardianship: { id: 'seize_guardianship', base: 'COERCION', label: 'Seize a guardianship', scale: 0.8, extra: [{ group: 'targetKin', value: 5, fade: 30, text: 'Freed {target} from a bad guardian' }] },
   create_duchy: { id: 'create_duchy', base: 'ELEVATION', label: 'Create a ducal seat', scale: 1.2 },
   grant_duchy: { id: 'grant_duchy', base: 'ELEVATION', label: 'Grant a duchy', override: { dispossessed: { value: -25 } } },
   grant_county: {
@@ -294,7 +319,7 @@ function members(g: Group, ctx: Ctx): number[] {
   const closeKin = (x: Character) => living().filter(c => c.id !== x.id && (() => { const k = kin(c, x); return k && k !== 'house'; })()).map(c => c.id);
   switch (g) {
     case 'target': return T ? [T.id] : [];
-    case 'targetKin': return T ? closeKin(T) : [];
+    case 'targetKin': return T ? [...closeKin(T), ...marriageBloc(T.id).filter(b => b.value >= 12).map(b => b.c.id)] : [];
     case 'actorKin': return closeKin(A);
     case 'peers': {
       const tier = ctx.title?.tier ?? (T ? tierOf(T.id) : tierOf(A.id));
@@ -363,8 +388,8 @@ export function perform(actId: string, ctx: Ctx) {
 
 // ---------- verbs -----------------------------------------------------------------------
 export type Res = { ok: boolean; msg: string };
-const ok = (msg: string): Res => ({ ok: true, msg });
-const no = (msg: string): Res => ({ ok: false, msg });
+export const ok = (msg: string): Res => ({ ok: true, msg });
+export const no = (msg: string): Res => ({ ok: false, msg });
 
 export function canAct(c: Character) { return c.alive && c.prisonerOf === undefined && age(c) >= 16; }
 
@@ -560,13 +585,14 @@ export function marry(actor: number, a: number, b: number, force = false): Res {
   if (A.sex === B.sex) return no('Must be a man and a woman.');
   if (age(A) < 15 || age(B) < 15) return no('Too young to wed (betrothal comes later in the prototype).');
   if (A.house === B.house) return no('Same house.');
+  if ((A.betrothed !== undefined && A.betrothed !== b) || (B.betrothed !== undefined && B.betrothed !== a)) return no('Already promised to another.');
   const w = marryWillingness(actor, a, b);
   const head = houseHead(B.house) ?? B;
   if (!force && w.score < 0) {
     remember(actor, { about: head.id, text: 'Refused my marriage offer', value: -10, fade: 20 });
     return no(`${head.name} refuses (${w.score}).`);
   }
-  A.spouse = b; B.spouse = a;
+  A.spouse = b; B.spouse = a; A.betrothed = B.betrothed = undefined;
   const wife = A.sex === 'F' ? A : B, hus = A.sex === 'F' ? B : A;
   const from = wife.liege, home = isLanded(hus) ? hus.id : hus.liege, oldNative = wife.native;
   // she goes to her husband's household, and is a daughter of his county from now on
@@ -588,7 +614,7 @@ export function fealtyCandidates(actor: number): Character[] {
   return living().filter(c => c.id !== actor && c.id !== A.liege && tierOf(c.id) > tierOf(actor) && !isAbove(actor, c.id)
     && c.prisonerOf === undefined && bordering(actor, c.id) && canSwearTo(actor, c.id));
 }
-export function transferFealty(actor: number, to: number): Res {
+export function transferFealty(actor: number, to: number, followers = true): Res {
   const A = C(actor); const old = A.liege;
   if (old === undefined) return no('You are independent.');
   if (!fealtyCandidates(actor).some(c => c.id === to)) return no(canSwearTo(actor, to) ? 'They must outrank you and border your lands.' : 'Your lands owe them nothing: they are not the rightful crown of your lands, nor of your people.');
@@ -599,6 +625,14 @@ export function transferFealty(actor: number, to: number): Res {
   perform('transfer_fealty', { actor, oldLiege: old, newLiege: to });
   log(`${link(A)} broke fealty with ${link(old)} and swore to ${link(to)}.`, 'politics', [actor, old, to], why(actor, old));
   C(old).claims.push(...countiesOf(actor).map(k => k.id));
+  // kin by marriage who share the grievance follow him into the new allegiance
+  if (followers) for (const b of marriageBloc(actor)) {
+    const f = b.c;
+    if (f.id === G.player || f.liege !== old || opinion(f.id, actor) < 20 || opinion(f.id, old) > 25 || opinion(f.id, old) > opinion(f.id, actor) - 10 || opinion(to, f.id) < -10) continue;
+    if (!fealtyCandidates(f.id).some(x => x.id === to) || !chance(0.5)) continue;
+    const r = transferFealty(f.id, to, false);
+    if (r.ok) { const e = G.log[G.log.length - 1]; if (e) e.text += ` ${link(f)} followed ${link(actor)}, ${f.sex === 'M' ? 'his' : 'her'} ${(affinity(f, C(actor))?.text ?? 'kin by marriage').toLowerCase()}.`; }
+  }
   return ok(`You are now sworn to ${C(to).name}.`);
 }
 

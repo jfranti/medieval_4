@@ -5,6 +5,7 @@ import {
   shuffle, countyLevy, isAbove, seesThrough, councilSkill, topLiege, fmt, homageOwed, clamp, cultureDistance, cultureOf, affinity, marriageBloc, bordering,
 } from './core';
 import * as A from './actions';
+import * as F from './family';
 import { warTick } from './war';
 import { lifeTick, killChar, heirsOf } from './life';
 import { incidents } from './incidents';
@@ -31,6 +32,7 @@ const defenceOf = (id: number) => {
 export function warResolve(actor: number, target: number, cause: string | undefined, opts: { allies?: number[]; stakes?: number; boldness?: number } = {}): { go: boolean; why: string[] } {
   const c = C(actor);
   if (!cause) return { go: false, why: ['No just cause'] };
+  if (age(c) < F.MAJORITY) return { go: false, why: ['A child rules: the guardian will not risk a war in his name'] };
   if (G.truces.some(t => ((t.a === actor && t.b === target) || (t.a === target && t.b === actor)) && t.until > G.turn)) return { go: false, why: ['A truce holds'] };
   // belief: how the odds look to him
   const mine = levyOf(actor) + (opts.allies ?? []).filter(a => C(a)?.alive).reduce((s, a) => s + levyOf(a), 0);
@@ -120,6 +122,12 @@ export function endSeason() {
   for (const k of G.counties) { A.finishBuild(k); k.devastation = Math.max(0, k.devastation - 0.05); }
   lifeTick();
   if (G.over) return;
+  F.betrothalTick();
+  F.regencyTick((c, g, s) => pushDecision({
+    kind: 'marriage', a: g.id, b: c.id, c: s.id,
+    text: `Your guardian ${link(g)} means to promise your hand to ${link(s)} (${age(s)}), of ${g.sex === 'M' ? 'his' : 'her'} own house.`,
+    options: [{ label: 'Submit to it', act: 'betroth_yes' }, { label: 'Refuse', act: 'marry_no' }],
+  }));
   ambitions();
   incidents();
   plotTick();
@@ -299,9 +307,12 @@ function bindingValue(head: Character, x: Character): number {
   return Math.round(v);
 }
 function arrangeMarriage(head: Character) {
-  const singles = living().filter(x => x.house === head.house && x.spouse === undefined && age(x) >= 16 && age(x) <= 40 && x.prisonerOf === undefined && (isLanded(head) || head.house === G.playerHouse));
+  // children are promised young, above all heirs and heiresses; wards are their guardian's business
+  const singles = living().filter(x => x.house === head.house && x.spouse === undefined && x.betrothed === undefined && x.prisonerOf === undefined && !x.regency
+    && (age(x) >= 16 ? age(x) <= 40 : age(x) >= 3 && (heirsOf(head)[0]?.id === x.id || x.father === head.id) && chance(0.35)) && (isLanded(head) || head.house === G.playerHouse));
   const s = pick(singles); if (!s) return;
-  const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && age(x) >= 16 && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined);
+  const minAge = age(s) < 15 ? 1 : 16;
+  const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && x.betrothed === undefined && !x.regency && age(x) >= minAge && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined && (age(s) >= 15 || age(x) < 30));
   const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + realmCounties(houseHead(x.house)?.id ?? x.id).length * 4 + (isLanded(x) ? 30 : 0) + prospect(x) + bindingValue(head, x) }))
     .filter(o => o.w >= 0).sort((a, b) => b.w - a.w).slice(0, 4);
   const pickd = scored.length ? pick(scored).x : undefined; if (!pickd) return;
@@ -309,13 +320,13 @@ function arrangeMarriage(head: Character) {
   if (theirHead && isPlayer(theirHead.id)) {
     pushDecision({
       kind: 'marriage', a: head.id, b: s.id, c: pickd.id,
-      text: `${link(head)} proposes a marriage between ${link(s)} (${age(s)}) and your ${pickd.sex === 'F' ? 'kinswoman' : 'kinsman'} ${link(pickd)} (${age(pickd)}).`,
+      text: `${link(head)} proposes a ${age(s) < 15 || age(pickd) < 15 ? 'betrothal' : 'marriage'} between ${link(s)} (${age(s)}) and your ${pickd.sex === 'F' ? 'kinswoman' : 'kinsman'} ${link(pickd)} (${age(pickd)}).`,
       options: [{ label: 'Accept the match', act: 'marry_yes' }, { label: 'Refuse', act: 'marry_no' }],
     });
     return;
   }
   if (isPlayer(s.id) || (houseHead(s.house) && isPlayer(houseHead(s.house)!.id))) return; // player arranges their own
-  A.marry(head.id, s.id, pickd.id);
+  if (age(s) < 15 || age(pickd) < 15) F.betroth(head.id, s.id, pickd.id); else A.marry(head.id, s.id, pickd.id);
 }
 
 // ------------------------------------------------------------------ plots
@@ -332,10 +343,11 @@ function plotTick() {
     if (p.kind === 'rebellion') {
       for (const v of vassalsOf(p.target)) {
         if (v.id === o.id || p.members.includes(v.id) || isPlayer(v.id)) continue;
-        if (opinion(v.id, p.target) < -20 && opinion(v.id, o.id) > -10 && chance(0.25)) {
+        const tied = marriageBloc(o.id).some(b => b.c.id === v.id) && opinion(v.id, o.id) > 20;
+        if ((opinion(v.id, p.target) < -20 || (tied && opinion(v.id, p.target) < 5)) && opinion(v.id, o.id) > -10 && chance(tied ? 0.45 : 0.25)) {
           p.members.push(v.id);
           remember(v.id, { about: p.target, text: `Sworn to ${o.name}'s conspiracy`, value: -5, fade: 0, secret: true });
-          log(`${link(v)} secretly joined ${link(o)}'s conspiracy.`, 'plot', []);
+          log(`${link(v)} secretly joined ${link(o)}'s conspiracy${tied ? `, standing by ${v.sex === 'M' ? 'his' : 'her'} kin by marriage` : ''}.`, 'plot', []);
         }
       }
     }
@@ -445,7 +457,8 @@ export function resolveDecision(id: number, act: string, arg?: number): string {
   G.decisions = G.decisions.filter(x => x !== d);
   const P = G.player;
   switch (act) {
-    case 'marry_yes': return A.marry(d.a!, d.b!, d.c!, true).msg;
+    case 'marry_yes': return (age(C(d.b!)) < 15 || age(C(d.c!)) < 15 ? F.betroth(d.a!, d.b!, d.c!, true) : A.marry(d.a!, d.b!, d.c!, true)).msg;
+    case 'betroth_yes': return (age(C(d.b!)) >= 15 && age(C(d.c!)) >= 15 ? A.marry(d.a!, d.b!, d.c!, true) : F.betroth(d.a!, d.b!, d.c!, true)).msg;
     case 'marry_no': remember(d.a!, { about: P, text: 'Refused my marriage offer', value: -10, fade: 20 }); return 'Refused.';
     case 'pet_grant': { const k = G.counties.find(x => x.id === arg)!; return A.grantCounty(P, k, d.a!).msg; }
     case 'pet_no': A.perform('deny_petition', { actor: P, target: d.a! }); return 'Refused.';
