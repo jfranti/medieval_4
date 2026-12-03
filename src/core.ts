@@ -194,15 +194,27 @@ export function affinity(a: Character, b: Character): { text: string; value: num
   }
   return best;
 }
+// ---- treaties: pacts between houses, which weaken with time and with the deaths of those who swore them
+export const treaties = () => (G.treaties ??= []);
+/** the strongest live treaty between two houses, and the sum of all, capped at 1 */
+export function treatyStrength(ha: number, hb: number, kind?: string): number {
+  if (ha === hb) return 0;
+  let s = 0;
+  for (const t of treaties()) if (((t.a === ha && t.b === hb) || (t.a === hb && t.b === ha)) && (!kind || t.kind === kind)) s += t.strength;
+  return Math.min(1, s);
+}
+/** how many live pacts a house carries: the more it has sworn, the thinner each is spread */
+export const commitments = (h: number) => treaties().filter(t => (t.a === h || t.b === h) && t.strength > 0.2).length;
+
 /** the landed lords of other houses this ruler is joined to by marriage: the makings of a power bloc */
-export function marriageBloc(id: number): { c: Character; text: string; value: number }[] {
+export function marriageBloc(id: number): { c: Character; text: string; value: number; pact: number }[] {
   const a = C(id); if (!a) return [];
-  const seen = new Set<number>(); const out: { c: Character; text: string; value: number }[] = [];
+  const seen = new Set<number>(); const out: { c: Character; text: string; value: number; pact: number }[] = [];
   for (const m of [a, ...closeKin(a)]) {
     const sid = m.spouse ?? m.betrothed; const s = sid !== undefined ? C(sid) : undefined; if (!s?.alive) continue;
     for (const b of [s, ...closeKin(s)]) {
       if (seen.has(b.id) || b.id === id || !isLanded(b)) continue; seen.add(b.id);
-      const f = affinity(a, b); if (f) out.push({ c: b, ...f });
+      const f = affinity(a, b); if (f) out.push({ c: b, ...f, pact: treatyStrength(a.house, b.house) });
     }
   }
   return out;
@@ -258,6 +270,13 @@ export function opinionParts(of: number, about: number): OpinionPart[] {
   else if (k === 'sibling') parts.push({ text: 'Sibling', value: 10 });
   else if (k === 'house') parts.push({ text: 'Same house', value: 5 });
   else { const f = affinity(a, b); if (f) parts.push(f); }
+  if (b.excommunicated !== undefined && has(a, 'pious')) parts.push({ text: 'Excommunicate', value: -15 });
+  // a pact binds the heads of the two houses, as strongly as it still stands
+  if (a.house !== b.house && houseHead(a.house)?.id === a.id && houseHead(b.house)?.id === b.id) {
+    const ts = treaties().filter(t => (t.a === a.house && t.b === b.house) || (t.a === b.house && t.b === a.house));
+    for (const t of ts) { const v = Math.round((t.kind === 'peace' ? 6 : 12) * t.strength); if (v) parts.push({ text: t.kind === 'peace' ? 'Sworn peace' : t.kind === 'marriage' ? 'Marriage alliance' : 'Alliance', value: v }); }
+  }
+  if (a.hostageOf?.holder === about) parts.push({ text: 'Holds me hostage', value: -5 });
   // a family of the county and the lord over it
   if (a.native !== undefined && a.liege === about && !isLanded(a)) {
     const k0 = G.counties.find(x => x.id === a.native);

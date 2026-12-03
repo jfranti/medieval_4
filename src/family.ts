@@ -13,6 +13,7 @@ import {
 } from './core';
 import { perform, marryWillingness, marry, Res, ok, no } from './actions';
 import { heirsOf } from './life';
+import { marriageTreaty } from './treaties';
 
 export const MAJORITY = 16;
 export const isMinorRuler = (c: Character) => c.alive && isLanded(c) && age(c) < MAJORITY;
@@ -31,6 +32,7 @@ export function betroth(actor: number, a: number, b: number, force = false): Res
     if (w.score < 0) { remember(actor, { about: head.id, text: 'Refused my betrothal offer', value: -8, fade: 20 }); return no(`${head.name} refuses (${w.score}).`); }
   }
   A.betrothed = b; B.betrothed = a;
+  marriageTreaty(A.sex === 'M' ? a : b, A.sex === 'M' ? b : a);
   perform('betrothal', { actor, target: head.id });
   log(`${link(A)} (${age(A)}) was betrothed to ${link(B)} (${age(B)}).`, 'family', [a, b, actor]);
   return ok(`${A.name} and ${B.name} are betrothed.`);

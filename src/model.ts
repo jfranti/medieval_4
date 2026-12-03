@@ -55,6 +55,8 @@ export interface Character {
   regency?: { guardian: number; since: number; took: number };   // a child ruler's guardian, and what they have skimmed
   exiled?: { by: number; since: number; from?: number };          // banished: from whose realm, and from which county
   excommunicated?: number;  // turn of excommunication
+  wed?: number;             // turn of the current marriage
+  hostageOf?: { holder: number; from: number; until: number };   // a child given as surety for a peace
 }
 
 export type HoldingKind = 'town' | 'castle' | 'abbey' | 'port';
@@ -70,6 +72,7 @@ export interface County {
   building?: { kind: HoldingKind; done: number };
   occupiedBy?: number;     // war id
   devastation: number;     // 0..1
+  famine?: number;         // turn a famine ends
   within?: number;         // a lordship: the map county it lies inside
 }
 
@@ -97,7 +100,8 @@ export interface Plot {
 
 export interface War {
   id: number;
-  kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation';
+  kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation' | 'deposition';
+  for?: number;            // fought on behalf of someone else: an exile to restore, an heir to crown
   title?: number;          // confiscation: the title being seized
   attacker: number;
   defender: number;
@@ -154,6 +158,7 @@ export interface Title {
   repudiated?: number;
   /** historical claims: lands once this crown's by right. Not de jure, but resented and a casus belli. */
   historic?: number[];
+  constrained?: { until: number; by: number[] };   // ordinances: the magnates bind the ruler
 }
 
 /** one tracked use of an action type (see actions.ts) */
@@ -178,6 +183,20 @@ export interface Game {
   over?: string;
   titles: Title[];
   acts: ActRecord[];
+  treaties?: Treaty[];
+}
+
+/** A pact between two houses. Nothing is eternal: a treaty loses strength each season, and faster
+ *  once the lords who swore it are dead. A marriage treaty lasts exactly as long as the marriage. */
+export interface Treaty {
+  id: number;
+  kind: 'marriage' | 'peace' | 'alliance';
+  a: number; b: number;            // house ids
+  signers: number[];               // the lords who swore it
+  couple?: [number, number];       // marriage: the wedded pair it rests on
+  made: number;                    // turn
+  strength: number;                // 1 = fresh, 0 = gone
+  note?: string;
 }
 
 export const START_YEAR = 1125;

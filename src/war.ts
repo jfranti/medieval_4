@@ -1,10 +1,12 @@
 import { War, Army, Retinue, PendingBattle, County } from './model';
 import {
   G, C, has, opinion, vassalsOf, countiesOf, countyLevy, chance, rnd, ri, log, link, klink, remember, realmCounties,
-  clamp, why, isLanded, tierOf, councilSkill, houseHead, homageDue, marriageBloc, isAbove, affinity,
+  clamp, why, isLanded, tierOf, councilSkill, houseHead, homageDue, marriageBloc, isAbove, affinity, commitments,
 } from './core';
 import { perform, sever } from './actions';
 import { killChar } from './life';
+import { depose, takeHostage } from './history';
+import { makeTreaty } from './treaties';
 
 
 export function retinueOf(lord: number, only?: number[]): Retinue {
@@ -44,7 +46,7 @@ export function raiseArmy(w: War, side: 'att' | 'def'): Army {
     if (foes.includes(v.id)) continue;
     if (G.wars.some(x => (x.attackers.includes(v.id) && x.defenders.includes(leader)) || (x.defenders.includes(v.id) && x.attackers.includes(leader)))) continue;
     const op = opinion(v.id, leader);
-    const willing = op > -15 || (has(v, 'honest') && op > -40);
+    const willing = (op > -15 || (has(v, 'honest') && op > -40)) && !(C(leader).excommunicated !== undefined && has(v, 'pious') && op < 20);
     if (willing) { add(v.id); if (!allies.includes(v.id)) allies.push(v.id); }
     else if (!w.log.includes(`refused:${v.id}`)) {
       w.log.push(`refused:${v.id}`);
@@ -77,7 +79,9 @@ export function raiseArmy(w: War, side: 'att' | 'def'): Army {
     if (isAbove(enemy, id) || isAbove(id, enemy) || G.wars.some(x => x !== w && [...x.attackers, ...x.defenders].includes(id))) continue;
     const torn = marriageBloc(enemy).some(x => x.c.id === id);
     const op = opinion(id, leader), need = (side === 'def' ? 20 : 35) + (torn ? 25 : 0) - (opinion(id, enemy) < -30 ? 15 : 0);
-    if (op < need || !chance(side === 'def' ? 0.7 : 0.45)) continue;
+    // the pact between the houses, not kinship alone, brings the banners: and a house sworn to many comes to few
+    const pull = (0.25 + 0.75 * b.pact) / (1 + 0.25 * Math.max(0, commitments(b.c.house) - 1));
+    if (op < need || !chance((side === 'def' ? 0.7 : 0.45) * pull)) continue;
     allies.push(id); add(id);
     const f = affinity(b.c, C(leader)), pos = b.c.sex === 'M' ? 'his' : 'her', t = (f?.text ?? 'kin by marriage').toLowerCase();
     log(t.startsWith('our') ? `${link(id)} rides to the aid of ${link(leader)}, whose child is wed to ${pos} own.`
@@ -206,6 +210,12 @@ export function endWar(w: War, outcome: 'att' | 'def' | 'white') {
   if (outcome === 'white') {
     if (w.kind === 'confiscation' && w.title !== undefined) { const t = G.titles.find(x => x.id === w.title); if (t?.repudiated !== undefined) { t.repudiated = undefined; log(`The old homage for ${t.short} stands, as before the war.`, 'politics', [A.id, D.id]); } }
     log(`The war between ${link(A)} and ${link(D)} ended in a white peace.`, 'war', [A.id, D.id]);
+    makeTreaty('peace', A.house, D.house, [A.id, D.id], undefined, 'White peace');
+    return;
+  }
+  if (w.kind === 'deposition') {
+    if (outcome === 'att') depose(w);
+    else { A.prisonerOf = D.id; A.prestige -= 100; log(`The rising to depose ${link(D)} was crushed. ${link(A)} is in chains.`, 'war', [A.id, D.id]); }
     return;
   }
   if (w.kind === 'independence') {
@@ -246,15 +256,27 @@ export function endWar(w: War, outcome: 'att' | 'def' | 'white') {
       K.historic = K.historic!.filter(x => x !== k.id); K.dejure.push(k.id);
       log(`${klink(k)} is restored to the ${K.name}.`, 'politics', [A.id]);
     }
+    const exile = w.for !== undefined ? C(w.for) : undefined;
+    if (exile?.alive) {
+      // the exile restored: his lands again, as the man of the lord who banished him or of his champion
+      k.holder = exile.id; exile.exiled = undefined; exile.claims = exile.claims.filter(x => x !== k.id);
+      exile.liege = isAbove(prev, k.holder) || C(prev)?.liege === undefined ? prev : C(prev).liege;
+      remember(exile.id, { about: A.id, text: 'Restored me to my lands', value: 40, fade: 0 });
+      C(prev)?.claims.push(k.id);
+      log(`${link(A)} won the war and restored the exile ${link(exile)} to ${klink(k)}.`, 'war', [A.id, prev, exile.id]);
+    } else {
     k.holder = A.id; A.claims = A.claims.filter(x => x !== k.id);
     C(prev)?.claims.push(k.id);
     log(`${link(A)} won the war and took ${klink(k)} from ${link(prev)}.`, 'war', [A.id, prev]);
+    }
+    if (tierOf(prev) >= 2 && C(prev)?.alive) { takeHostage(A.id, prev); makeTreaty('peace', A.house, C(prev).house, [A.id, prev], undefined, `Peace after ${k.seat}`); }
     if (k.holdings.castle >= 2 && A.id !== G.player && (has(A, 'wrathful') || chance(0.3))) {
       k.holdings.castle--; perform('slight_conquered', { actor: A.id, target: prev, county: k });
       log(`${link(A)} slighted the walls of ${klink(k)}.`, 'war', [A.id, prev]);
     }
   } else {
     const pay = Math.max(0, Math.round(Math.min(A.gold, 50))); A.gold -= pay; D.gold += pay;
+    if (tierOf(A.id) >= 2 && w.kind !== 'confiscation') { takeHostage(D.id, A.id); makeTreaty('peace', A.house, D.house, [A.id, D.id], undefined, 'Peace after a failed war'); }
     log(`${link(D)} repelled ${link(A)}, who paid ${pay} gold in reparations.`, 'war', [A.id, D.id]);
   }
 }

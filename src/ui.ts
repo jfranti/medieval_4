@@ -3,10 +3,11 @@ import {
   G, setGame, C, age, has, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, opinionParts, apparentOpinion,
   demeanour, seesThrough, income, demesneLimit, realmCounties, tierOf, titlesOf, styleOf, rank, kin, houseHead,
   countyIncome, countyLevy, fmt, councilSkill, isAbove, adjacentCounties, memStrength, primaryTitle, why, homageOwed, homageDue, CULTURES, cultureOf,
-  marriageBloc,
+  marriageBloc, closeKin,
 } from './core';
 import * as A from './actions';
 import * as F from './family';
+import * as HX from './history';
 import { newGame, START_HOUSES } from './setup';
 import { endSeason, resolveDecision, AMBITION_TEXT } from './sim';
 import { drawMap, countyAt, MapMode, view, centreOn, MW as MAP_W, MH as MAP_H } from './map';
@@ -216,7 +217,7 @@ function charView(id: number): string {
     <div class="ph">${shield(c.house, 46)}<div><h2>${esc(c.name)}${c.epithet ? ' ' + esc(c.epithet) : ''} <small>${c.alive ? age(c) : `† ${c.died}`}</small></h2>
       <p>${esc(t.title)}${ts.length ? ` of ${ts.map(x => esc(x.short)).join(' and ')}` : ''} · House of ${esc(G.houses[c.house].name)}${c.prisonerOf !== undefined ? ` · <b class="neg">prisoner of ${cl(c.prisonerOf)}</b>` : ''}${c.wounded ? ' · wounded' : ''}</p>
       <p>${nat ? `Of a ${esc(nat.name)} family · ` : ''}${c.liege !== undefined ? `${isLanded(c) ? 'Vassal' : 'Courtier'} of ${cl(c.liege)}` : 'Independent'}${ks.length ? ` · holds ${ks.map(kl).join(', ')}` : ''}</p></div></div>
-    <div class="traits">${c.traits.map(tr => `<span class="tr" title="${esc(TRAIT_INFO[tr].desc)}">${TRAIT_INFO[tr].label}</span>`).join('')}<span class="tr" title="Culture">${esc(CULTURES[cultureOf(c)]?.name ?? cultureOf(c))}</span>${c.bastard ? '<span class="tr" title="Acknowledged, but cannot inherit">Bastard</span>' : ''}</div>
+    <div class="traits">${c.traits.map(tr => `<span class="tr" title="${esc(TRAIT_INFO[tr].desc)}">${TRAIT_INFO[tr].label}</span>`).join('')}<span class="tr" title="Culture">${esc(CULTURES[cultureOf(c)]?.name ?? cultureOf(c))}</span>${c.bastard ? '<span class="tr" title="Acknowledged, but cannot inherit">Bastard</span>' : ''}${c.excommunicated !== undefined ? '<span class="tr neg" title="Cast out of the Church">Excommunicate</span>' : ''}${c.exiled ? `<span class="tr" title="Banished by ${esc(C(c.exiled.by)?.name ?? '?')}">Exile</span>` : ''}${c.hostageOf ? `<span class="tr" title="Hostage of ${esc(C(c.hostageOf.holder)?.name ?? '?')} until ${esc(dateStr(c.hostageOf.until))}">Hostage</span>` : ''}${HX.isUpstart(c.id) && isLanded(c) ? '<span class="tr" title="Low-born: favour shown them is resented twice over">Upstart</span>' : ''}</div>
     <div class="skills">${(['martial', 'diplomacy', 'stewardship', 'intrigue'] as const).map(s => `<span><small>${s}</small><b>${c.skills[s]}</b></span>`).join('')}
       <span><small>gold</small><b>${Math.floor(c.gold)}</b></span><span><small>prestige</small><b>${Math.round(c.prestige)}</b></span></div>
     ${c.ambition && (known || me) ? `<p class="amb">${esc(AMBITION_TEXT[c.ambition.kind])}${c.ambition.target !== undefined ? `: ${cl(c.ambition.target)}` : ''}</p>` : ''}
@@ -286,9 +287,12 @@ function actionsFor(c: Character): string {
       out.push(btn('Imprison', () => confirmAct(just ? 'imprison_just' : 'imprison', { actor: P, target: c.id }, `Imprison ${c.name}`, () => A.imprison(P, c.id), just ? 'They were caught plotting: the realm will call it justice.' : 'Without cause, the realm will call it tyranny.'), free));
     }
   }
+  if (c.hostageOf?.holder === P) out.push(btn('Put the hostage to death', () => confirmAct('execute_hostage', { actor: P, target: c.id }, `Kill ${c.name}, hostage of ${C(c.hostageOf!.from).name}`, () => HX.execute(P, c.id), '<b class="neg">A child. The Church will excommunicate you.</b>'), free));
   if (c.prisonerOf === P) {
     out.push(btn('Release', () => confirmAct('release', { actor: P, target: c.id }, `Release ${c.name}`, () => A.release(P, c.id))));
     out.push(btn('Demand ransom', () => confirmAct('ransom', { actor: P, target: c.id }, `Ransom ${c.name}`, () => A.ransom(P, c.id))));
+    out.push(btn('Exile', () => confirmAct('exile', { actor: P, target: c.id, county: countiesOf(c.id)[0] }, `Banish ${c.name}`, () => HX.exile(P, c.id), 'Their lands become yours, but they will find a host abroad who may fight to restore them.')));
+    out.push(btn('Execute', () => confirmAct('execute', { actor: P, target: c.id }, `Put ${c.name} to death`, () => HX.execute(P, c.id), `<b class="neg">Their kin will never forgive it.</b>${closeKin(me).some(k => k.id === c.id) || age(c) < 16 ? ' <b class="neg">The Church will excommunicate you.</b>' : ''}`)));
   }
   if (me.liege === c.id && isLanded(me)) {
     out.push(btn('Revolt', () => confirmAct('revolt', { actor: P, oldLiege: c.id }, `Rise against ${c.name}`, () => A.revolt(P), `Your strength: ${realmCounties(P).length} counties. Theirs: ${realmCounties(c.id).length - realmCounties(P).length}.`), free));
@@ -310,6 +314,8 @@ function dispossessedBy(id: number) {
 function selfActions(): string {
   const P = G.player; const me = C(P); const out: string[] = [];
   out.push(btn(`Hold a feast (${20 + vassalsOf(P).length * 4})`, () => confirmAct('feast', { actor: P }, 'Hold a great feast', () => A.feast(P))));
+  if (me.excommunicated !== undefined) out.push(btn(`Do penance (${HX.penanceCost(P)} gold)`, () => confirmAct('penance', { actor: P }, 'Seek absolution', () => HX.penance(P)), me.gold < HX.penanceCost(P) ? 'Not enough gold' : undefined));
+  if (me.spouse !== undefined) out.push(btn('Seek an annulment', () => confirmAct('annul', { actor: P, target: me.spouse! }, `Set aside ${C(me.spouse!).name}`, () => HX.annul(P), countiesOf(me.spouse!).length ? `<b class="neg">${esc(C(me.spouse!).name)}'s lands go with her.</b>` : ''), me.excommunicated !== undefined ? 'The Church will not hear you' : undefined));
   const kids = me.children.map(C).filter(x => x?.alive);
   out.push(btn('Find a match for your kin', () => {
     const singles = living().filter(x => x.house === me.house && x.spouse === undefined && age(x) >= 15);
@@ -409,6 +415,8 @@ function realmView(): string {
   const heir = heirsOf(me)[0];
   return `<div class="rv">
     ${decisions ? `<h3>Matters awaiting you</h3>${decisions}` : ''}
+    ${C(P).excommunicated !== undefined ? `<p class="amb neg">You are excommunicated. The devout shun you, and pious vassals may not answer your summons. Do penance from your own person view.</p>` : ''}
+    ${(() => { const t = HX.constrained(P); return t ? `<p class="amb">The ordinances bind you until ${esc(dateStr(t.constrained!.until))}: no wars, grants or revocations without ${t.constrained!.by.filter(id => C(id)?.alive).map(cl).join(', ')}.</p>` : ''; })()}
     ${C(P).regency ? `<p class="amb">You are a child. Your guardian ${cl(C(P).regency!.guardian)} rules in your name until you are ${F.MAJORITY}, and has taken ${Math.round(C(P).regency!.took)} gold from your treasury so far.</p>` : ''}
     <div class="summary"><span><small>Realm</small><b>${realmCounties(P).filter(k => k.within === undefined).length}</b> counties${(() => { const n = realmCounties(P).filter(k => k.within !== undefined).length; return n ? ` · ${n} lordships` : ''; })()}</span><span><small>Your levies</small><b>${countiesOf(P).reduce((s, k) => s + countyLevy(k), 0)}</b></span>
       <span><small>Liege</small>${me.liege !== undefined ? cl(me.liege) : '<b>none</b>'}</span><span><small>Heir</small>${heir ? cl(heir) : '<b class="neg">none!</b>'}</span></div>
@@ -419,6 +427,9 @@ function realmView(): string {
     ${wars ? `<h3>Wars</h3>${wars}` : ''}
     <h3>Council</h3><div class="council">${council}</div>
     ${(() => { const b = marriageBloc(P); return b.length ? `<h3>Joined by marriage</h3><p class="fine">Lords who may ride to your aid, and think twice before fighting you.</p><ul class="rels">${b.map(x => `<li>${shield(x.c.house, 14)} ${cl(x.c)} <small>${esc(x.text)} · ${esc(primaryTitle(x.c.id)?.short ?? countiesOf(x.c.id)[0]?.seat ?? '')}</small> ${sgn(opinion(x.c.id, P))}</li>`).join('')}</ul>` : ''; })()}
+    ${(() => { const h0 = C(P).house; const ts = (G.treaties ?? []).filter(t => t.a === h0 || t.b === h0).sort((a, b) => b.strength - a.strength);
+      return ts.length ? `<h3>Treaties</h3><p class="fine">Pacts weaken each season, faster once those who swore them are dead. A marriage treaty ends with the marriage.</p><ul class="rels">${ts.map(t => { const o = t.a === h0 ? t.b : t.a; const hd = houseHead(o);
+        return `<li>${shield(o, 14)} ${esc(t.kind === 'marriage' ? 'Marriage alliance' : t.kind === 'peace' ? 'Peace' : 'Alliance')} with the house of ${esc(G.houses[o].name)}${hd ? ` (${cl(hd)})` : ''} <small>${t.couple ? `rests on ${cl(t.couple[0])} and ${cl(t.couple[1])} · ` : ''}sworn by ${t.signers.map(id => C(id)?.alive ? cl(id) : `${esc(C(id)?.name ?? '?')} †`).join(' and ')}</small> <b>${Math.round(t.strength * 100)}%</b></li>`; }).join('')}</ul>` : ''; })()}
     <h3>Vassals</h3>${vrows ? `<div class="scroll"><table class="vt"><thead><tr><th>Lord</th><th class="num">Counties</th><th>Demeanour</th><th>Wants</th></tr></thead><tbody>${vrows}</tbody></table></div>` : '<p class="fine">You have no vassals. Grant land to kin or courtiers to make some.</p>'}
     ${court.length ? `<h3>Your court</h3><p class="fam">${court.map(x => `${cl(x)} <small>${age(x)}</small>`).join(', ')}</p>` : ''}
     ${plotsMine || plotsVs ? `<h3>Plots</h3><ul>${plotsMine}${plotsVs}</ul>` : ''}

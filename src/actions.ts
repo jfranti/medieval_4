@@ -10,10 +10,11 @@
  * per base type (reputation, AI personality, later: achievements, laws, legitimacy...).
  */
 import { Character, County, Title, CouncilSeat, HoldingKind } from './model';
+import { marriageTreaty } from './treaties';
 import {
   G, C, has, kin, living, isLanded, remember, opinion, vassalsOf, topLiege, tierOf, titlesOf, countiesOf,
   realmCounties, realmMembers, log, link, klink, chance, rnd, clamp, newId, why, gossip, adjacentCounties,
-  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf, marriageBloc, affinity,
+  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf, marriageBloc, affinity, treaties, treatyStrength,
 } from './core';
 export { atWar };
 
@@ -361,16 +362,27 @@ function fill(s: string, ctx: Ctx) {
 export interface ReactionPreview { label: string; ids: number[]; value: number; aboutTarget: boolean; text: string }
 /** what *would* happen: shown in the UI before you confirm an action */
 export function preview(actId: string, ctx: Ctx): ReactionPreview[] {
-  return resolveReactions(actId).map(r => ({
+  return reactionsFor(actId, ctx).map(r => ({
     label: GROUP_LABEL[r.group], ids: [...new Set(members(r.group, ctx))], value: Math.round(r.value),
     aboutTarget: r.about === 'target', text: fill(r.text, ctx),
   })).filter(p => p.ids.length && p.value);
 }
 
 /** apply an action's social consequences and record it */
+/** the upstart: favour heaped on a low-born favourite is resented twice over */
+export const upstartHook: { is?: (id: number) => boolean; count?: (a: number, t: number) => number } = {};
+function reactionsFor(actId: string, ctx: Ctx): Reaction[] {
+  const def = ACTIONS[actId]; const rs = resolveReactions(actId);
+  if ((def.base !== 'FAVOUR' && def.base !== 'ELEVATION') || ctx.target === undefined || !upstartHook.is?.(ctx.target)) return rs;
+  const repeat = Math.min(3, upstartHook.count?.(ctx.actor, ctx.target) ?? 0);
+  const k = 1.8 + repeat * 0.3;
+  return [...rs.map(r => r.value < 0 && ['peers', 'passedOver', 'realm', 'dispossessed', 'actorVassals'].includes(r.group) ? { ...r, value: r.value * k } : r),
+    { group: 'actorVassals', value: -6 - repeat * 3, fade: 40, text: 'Heaps favour on the upstart {target}' },
+    { group: 'peers', value: -8 - repeat * 3, fade: 60, text: '{target} is raised above his betters', about: 'target' }];
+}
 export function perform(actId: string, ctx: Ctx) {
   const def = ACTIONS[actId]; const base = BASE_TYPES[def.base];
-  for (const r of resolveReactions(actId)) {
+  for (const r of reactionsFor(actId, ctx)) {
     const about = r.about === 'target' ? ctx.target : ctx.actor;
     if (about === undefined) continue;
     for (const id of new Set(members(r.group, ctx))) {
@@ -394,6 +406,7 @@ export const no = (msg: string): Res => ({ ok: false, msg });
 export function canAct(c: Character) { return c.alive && c.prisonerOf === undefined && age(c) >= 16; }
 
 export function grantCounty(actor: number, k: County, to: number): Res {
+  if (G.titles.some(t => t.holder === actor && t.constrained && t.constrained.until > G.turn)) return no('The ordinances forbid grants without counsel.');
   const A = C(actor), T = C(to);
   if (k.holder !== actor) return no('Not yours to grant.');
   if (countiesOf(actor).length <= 1) return no('You would have no land left.');
@@ -408,6 +421,7 @@ export function grantCounty(actor: number, k: County, to: number): Res {
 
 /** Revocation may provoke revolt if the vassal is strong and hostile. */
 export function revokeCounty(actor: number, k: County): Res {
+  if (G.titles.some(t => t.holder === actor && t.constrained && t.constrained.until > G.turn)) return no('The ordinances forbid revocations.');
   const T = C(k.holder);
   if (T.liege !== actor) return no('Only from a direct vassal.');
   const op = opinion(T.id, actor);
@@ -592,12 +606,13 @@ export function marry(actor: number, a: number, b: number, force = false): Res {
     remember(actor, { about: head.id, text: 'Refused my marriage offer', value: -10, fade: 20 });
     return no(`${head.name} refuses (${w.score}).`);
   }
-  A.spouse = b; B.spouse = a; A.betrothed = B.betrothed = undefined;
+  A.spouse = b; B.spouse = a; A.betrothed = B.betrothed = undefined; A.wed = B.wed = G.turn;
   const wife = A.sex === 'F' ? A : B, hus = A.sex === 'F' ? B : A;
   const from = wife.liege, home = isLanded(hus) ? hus.id : hus.liege, oldNative = wife.native;
   // she goes to her husband's household, and is a daughter of his county from now on
   if (!isLanded(wife)) { wife.liege = home; wife.native = hus.native; }
   perform('marriage', { actor, target: head.id });
+  if (!treaties().some(t => t.couple && t.couple.includes(hus.id) && t.couple.includes(wife.id))) marriageTreaty(hus.id, wife.id);
   const seatOf = (id?: number) => id !== undefined ? countiesOf(id).find(k => k.within === undefined) ?? countiesOf(id)[0] : undefined;
   const there = seatOf(home);
   const origin = (oldNative !== undefined ? G.counties.find(k => k.id === oldNative && k.holder === from) : undefined) ?? seatOf(from);
@@ -659,13 +674,17 @@ export function finishBuild(k: County) {
   log(`${kind === 'abbey' ? 'An abbey was endowed' : `The ${kind} was expanded`} at ${klink(k)} by ${link(actor)}.`, 'build', [actor]);
 }
 
-export function startWar(att: number, def: number, kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation', county?: County, title?: number) {
+export function startWar(att: number, def: number, kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation' | 'deposition', county?: County, title?: number, forWhom?: number) {
   if (G.wars.some(w => (w.attacker === att && w.defender === def) || (w.attacker === def && w.defender === att))) return;
-  const w = { id: newId(), kind, title, attacker: att, defender: def, county: county?.id, score: 0, started: G.turn, attackers: [att], defenders: [def], log: [] as string[] };
+  const w = { id: newId(), kind, title, for: forWhom, attacker: att, defender: def, county: county?.id, score: 0, started: G.turn, attackers: [att], defenders: [def], log: [] as string[] };
   G.wars.push(w);
-  if (kind !== 'independence') perform('declare_war', { actor: att, target: def, county });
+  // breaking a sworn peace: the treaty is torn up, and remembered
+  const pact = treaties().filter(t => t.kind !== 'marriage' && ((t.a === C(att).house && t.b === C(def).house) || (t.b === C(att).house && t.a === C(def).house)));
+  if (pact.some(t => t.strength > 0.3)) { remember(def, { about: att, text: 'Broke the peace we swore', value: -30, fade: 80 }); log(`${link(att)} broke the ${pact[0].kind} sworn with the house of ${G.houses[C(def).house].name}.`, 'politics', [att, def]); }
+  G.treaties = treaties().filter(t => !pact.includes(t));
+  if (kind !== 'independence' && kind !== 'deposition') perform('declare_war', { actor: att, target: def, county });
   else perform('revolt', { actor: att, oldLiege: def });
-  log(kind === 'independence' ? `${link(att)} declared independence from ${link(def)}!` :
+  log(kind === 'deposition' ? `${link(att)} rose to depose ${link(def)} in favour of ${link(forWhom!)}!` : kind === 'independence' ? `${link(att)} declared independence from ${link(def)}!` :
     `${link(att)} declared war on ${link(def)}${county ? ` over ${klink(county)}` : ''}.`, 'war', [att, def]);
   gossip(att, def, kind === 'independence' ? 'Rebelled against my kin' : 'Attacked my kin', -10, 30);
   return w;
@@ -723,6 +742,7 @@ export function enforceHomage(lord: number, titleId: number): Res {
   return w ? ok(`War to bring ${t.short} to heel.`) : no('Already at war with them.');
 }
 export function declareWar(actor: number, k: County): Res {
+  if (G.titles.some(t => t.holder === actor && t.constrained && t.constrained.until > G.turn)) return no('The ordinances forbid war without the magnates\' consent.');
   if (!warTargets(actor).some(t => t.county.id === k.id)) return no('No valid claim, or a truce holds.');
   if (k.holder === C(actor).liege) return no('Revolt against your liege instead.');
   const hist = !C(actor).claims.includes(k.id);

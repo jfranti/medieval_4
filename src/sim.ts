@@ -2,10 +2,12 @@ import { Character, CouncilSeat, Plot, Decision, HoldingKind, AmbitionKind } fro
 import {
   G, C, has, age, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, chance, pick, ri, rnd, log, link, klink,
   income, demesneLimit, kin, realmCounties, tierOf, titlesOf, remember, newId, why, houseHead, adjacentCounties,
-  shuffle, countyLevy, isAbove, seesThrough, councilSkill, topLiege, fmt, homageOwed, clamp, cultureDistance, cultureOf, affinity, marriageBloc, bordering,
+  shuffle, countyLevy, isAbove, seesThrough, councilSkill, topLiege, fmt, homageOwed, clamp, cultureDistance, cultureOf, affinity, marriageBloc, bordering, treatyStrength,
 } from './core';
 import * as A from './actions';
 import * as F from './family';
+import * as H from './history';
+import * as T from './treaties';
 import { warTick } from './war';
 import { lifeTick, killChar, heirsOf } from './life';
 import { incidents } from './incidents';
@@ -19,7 +21,7 @@ const levyOf = (id: number) => realmCounties(id).reduce((s, k) => s + countyLevy
 const defenceOf = (id: number) => {
   const l = C(id).liege;
   // kin by marriage who like them may come too: a would-be attacker counts on some of them
-  const bloc = marriageBloc(id).filter(b => b.c.id !== l && opinion(b.c.id, id) > 20).reduce((s, b) => s + levyOf(b.c.id) * 0.5, 0);
+  const bloc = marriageBloc(id).filter(b => b.c.id !== l && opinion(b.c.id, id) > 20).reduce((s, b) => s + levyOf(b.c.id) * 0.5 * (0.25 + 0.75 * b.pact), 0);
   return levyOf(id) + bloc + (l !== undefined && opinion(l, id) > 10 ? countiesOf(l).reduce((s, k) => s + countyLevy(k), 0) : 0);
 };
 
@@ -33,10 +35,16 @@ export function warResolve(actor: number, target: number, cause: string | undefi
   const c = C(actor);
   if (!cause) return { go: false, why: ['No just cause'] };
   if (age(c) < F.MAJORITY) return { go: false, why: ['A child rules: the guardian will not risk a war in his name'] };
+  if (H.constrained(actor)) return { go: false, why: ['Bound by the ordinances: the magnates will not consent'] };
+  if (H.hostageHeldBy(actor, target)) return { go: false, why: ['His child is their hostage'] };
   if (G.truces.some(t => ((t.a === actor && t.b === target) || (t.a === target && t.b === actor)) && t.until > G.turn)) return { go: false, why: ['A truce holds'] };
   // belief: how the odds look to him
   const mine = levyOf(actor) + (opts.allies ?? []).filter(a => C(a)?.alive).reduce((s, a) => s + levyOf(a), 0);
-  const ratio = mine / Math.max(1, defenceOf(target));
+  // the defender's strength, less his own vassals who are on the other side or would not answer his summons
+  const against = new Set([actor, ...(opts.allies ?? [])]);
+  const deserters = vassalsOf(target).filter(v => against.has(v.id) || isAbove(v.id, actor) || opinion(v.id, target) < -15);
+  const lost = deserters.reduce((s, v) => s + levyOf(v.id), 0);
+  const ratio = mine / Math.max(1, defenceOf(target) - lost);
   let bias = 1;
   if (has(c, 'proud')) bias *= 1.25; if (has(c, 'brave')) bias *= 1.15; if (has(c, 'wrathful')) bias *= 1.1; if (has(c, 'craven')) bias *= 0.7;
   const misread = clamp(1.1 - c.skills.martial * 0.05, 0.15, 1);       // the unskilled misjudge more widely
@@ -49,11 +57,13 @@ export function warResolve(actor: number, target: number, cause: string | undefi
   if (op < -30) temper += 1; if (op < -60) temper += 1; if (op > 20) temper -= 2;
   const aff = affinity(c, C(target));
   if (aff) temper -= aff.value >= 15 ? 2 : 1;
+  const peace = treatyStrength(c.house, C(target).house, 'peace');
+  if (peace > 0.1) temper -= Math.round(peace * 3);
   const needed = temper >= 3 ? 0.9 : temper >= 1 ? 1.1 : 1.4;
   const why = [
     `Cause: ${cause}`,
     `Reads the odds at ${believed.toFixed(1)} to 1 (in truth ${ratio.toFixed(1)})`,
-    `Temper: ${moved.length ? moved.map(([t, v]) => `${t} ${v > 0 ? '+' : ''}${v}`).join(', ') : 'unremarkable'}${op < -30 ? ', hates them' : op > 20 ? ', likes them' : ''}${aff ? `, but they are kin by marriage (${aff.text.toLowerCase()})` : ''}`,
+    `Temper: ${moved.length ? moved.map(([t, v]) => `${t} ${v > 0 ? '+' : ''}${v}`).join(', ') : 'unremarkable'}${op < -30 ? ', hates them' : op > 20 ? ', likes them' : ''}${aff ? `, but they are kin by marriage (${aff.text.toLowerCase()})` : ''}${peace > 0.1 ? `, and a sworn peace holds (${Math.round(peace * 100)}%)` : ''}`,
   ];
   if (temper <= -1 || believed < needed) return { go: false, why };
   return { go: chance(clamp(0.04 + temper * 0.04 + (opts.boldness ?? 0), 0.02, 0.35)), why };
@@ -123,6 +133,11 @@ export function endSeason() {
   lifeTick();
   if (G.over) return;
   F.betrothalTick();
+  T.treatyTick();
+  H.historyTick({ famine: (r, region) => pushDecision({
+    kind: 'info', a: r, text: `Famine in ${region[0].name} and the lands about it. Your people are starving.`,
+    options: [{ label: `Open the granaries (${10 * region.filter(k => realmCounties(r).includes(k)).length} gold)`, act: 'famine_relief' }, { label: 'Keep the granaries shut', act: 'hoard' }],
+  }) });
   F.regencyTick((c, g, s) => pushDecision({
     kind: 'marriage', a: g.id, b: c.id, c: s.id,
     text: `Your guardian ${link(g)} means to promise your hand to ${link(s)} (${age(s)}), of ${g.sex === 'M' ? 'his' : 'her'} own house.`,
@@ -395,7 +410,11 @@ function completePlot(p: Plot) {
     // conspirators rise only when they believe they can win, and still want to
     const r = warResolve(o.id, p.target, `Grievances against ${t.name}`, { allies: p.members, stakes: 1, boldness: 0.5 });
     if (!r.go) { p.progress = Math.floor(p.progress * 0.6); G.plots.push(p); return; }
-    const w = A.startWar(o.id, p.target, 'independence');
+    // a rising already under way against the same ruler: the conspirators join it
+    const already = G.wars.find(x => x.defender === p.target && (x.kind === 'deposition' || x.kind === 'independence'));
+    if (already) { for (const m of [o.id, ...p.members]) if (!already.attackers.includes(m)) already.attackers.push(m); log(`${link(o)} and ${p.members.length} others joined the rising against ${link(t)}.`, 'war', [o.id, t.id]); return; }
+    const heir = H.depositionHeir(o.id, p.target);
+    const w = heir !== undefined ? A.startWar(o.id, p.target, 'deposition', undefined, undefined, heir) : A.startWar(o.id, p.target, 'independence');
     if (w) explain(r.why);
     if (w) for (const m of p.members) if (C(m)?.alive && C(m).liege === p.target) w.attackers.push(m);
     log(`The conspiracy erupts: ${[o, ...p.members.map(C)].map(link).join(', ')} rise against ${link(t)}.`, 'war', [o.id, t.id, ...p.members], why(o.id, t.id));
@@ -458,6 +477,8 @@ export function resolveDecision(id: number, act: string, arg?: number): string {
   const P = G.player;
   switch (act) {
     case 'marry_yes': return (age(C(d.b!)) < 15 || age(C(d.c!)) < 15 ? F.betroth(d.a!, d.b!, d.c!, true) : A.marry(d.a!, d.b!, d.c!, true)).msg;
+    case 'famine_relief': { const cost = 10 * Math.max(1, G.counties.filter(k => k.famine && k.famine > G.turn && realmCounties(P).includes(k)).length); if (C(P).gold < cost) return 'Not enough gold.'; C(P).gold -= cost; A.perform('famine_relief', { actor: P }); return 'The granaries are opened.'; }
+    case 'hoard': A.perform('hoard', { actor: P }); return 'The granaries stay shut.';
     case 'betroth_yes': return (age(C(d.b!)) >= 15 && age(C(d.c!)) >= 15 ? A.marry(d.a!, d.b!, d.c!, true) : F.betroth(d.a!, d.b!, d.c!, true)).msg;
     case 'marry_no': remember(d.a!, { about: P, text: 'Refused my marriage offer', value: -10, fade: 20 }); return 'Refused.';
     case 'pet_grant': { const k = G.counties.find(x => x.id === arg)!; return A.grantCounty(P, k, d.a!).msg; }
