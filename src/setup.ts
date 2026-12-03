@@ -1,5 +1,5 @@
 import { Game, Character, County, House, Trait, Sex, HoldingKind, Skill, START_YEAR } from './model';
-import { G, setGame, rnd, ri, pick, chance, newId, C, remember, groupOf } from './core';
+import { G, setGame, rnd, ri, pick, chance, newId, C, remember, groupOf, noteDeath } from './core';
 
 export const MALE = ['Guillaume', 'Hugues', 'Aimery', 'Raymond', 'Geoffroy', 'Bernard', 'Gui', 'Adémar', 'Hélie', 'Vulgrin',
   'Boson', 'Pierre', 'Arnaud', 'Sanche', 'Gaston', 'Centule', 'Foulques', 'Amanieu', 'Bertrand', 'Audebert', 'Raoul',
@@ -26,7 +26,10 @@ const NAMES: Record<string, [string[], string[]]> = {
   breton: [['Conan', 'Alain', 'Hoël', 'Eudon', 'Geoffroy', 'Salomon', 'Raoul'], ['Ermengarde', 'Constance', 'Berthe', 'Havoise', 'Mathilde']],
   german: [['Konrad', 'Heinrich', 'Lothar', 'Friedrich', 'Otto', 'Welf', 'Albrecht', 'Ludwig'], ['Gertrud', 'Richenza', 'Agnes', 'Judith', 'Mechthild']],
 };
-NAMES.aragonese = NAMES.navarrese = NAMES.castilian;
+NAMES.welsh = [['Owain', 'Cadwaladr', 'Rhys', 'Maredudd', 'Madog', 'Gruffudd', 'Cadell', 'Hywel', 'Iorwerth', 'Einion', 'Morgan'], ['Gwenllian', 'Angharad', 'Nest', 'Susanna', 'Marared', 'Gwladus']];
+NAMES.andalusi = [['Ali', 'Yusuf', 'Muhammad', 'Abd Allah', 'Ahmad', 'Ibrahim', 'Yahya', 'Tashfin', 'Umar', 'Sulayman'], ['Fatima', 'Zaynab', 'Aisha', 'Maryam', 'Hafsa', 'Ruqayya']];
+NAMES.flemish = [['Thierry', 'Baudouin', 'Arnoul', 'Robert', 'Guillaume', 'Philippe', 'Gautier', 'Gérard'], ['Sibylle', 'Gertrude', 'Clémence', 'Marguerite', 'Richilde', 'Adèle']];
+NAMES.aragonese = NAMES.navarrese = NAMES.galician = NAMES.castilian;
 const LESSER_BY: Record<string, string[]> = {
   norman: ['Beaumont', 'Clare', 'Mandeville', 'Ferrers', 'Bigod', 'Percy', 'Lacy', 'Mowbray', 'Vere', 'Bohun', 'Tosny', 'Giffard'],
   english: ['Beaumont', 'Clare', 'Percy', 'Lacy', 'Mowbray', 'Neville', 'Stuteville'],
@@ -36,6 +39,8 @@ const LESSER_BY: Record<string, string[]> = {
   oil: ['Vergy', 'Montbéliard', 'Coucy', 'Garlande', 'Beaujeu', 'Brienne', 'Joinville', 'Montmorency', 'Rochefort'],
   breton: ['Penthièvre', 'Léon', 'Fougères', 'Vitré', 'Dinan'],
   german: ['Zähringen', 'Lenzburg', 'Wettin', 'Ballenstedt'],
+  brythonic: ['Ednyfed', 'Cadwgan', 'Bleddyn', 'Elystan', 'Cynfyn'],
+  arab: ['Banu Mardanish', 'Banu Tujib', 'Banu Qasi', 'Banu Sumadih', 'Banu Razin'],
 };
 const poolKey = <T>(table: Record<string, T>, cul?: string): T | undefined => cul ? table[cul] ?? table[groupOf(cul)] : undefined;
 export function pickName(cul: string | undefined, sex: Sex) { const p = poolKey(NAMES, cul); return pick(p ? p[sex === 'M' ? 0 : 1] : sex === 'M' ? MALE : FEMALE); }
@@ -111,6 +116,9 @@ const HOUSE_CULTURE: Record<string, string> = {
   Bourgogne: 'burgundian', Chalon: 'burgundian', Ivrea: 'burgundian', Dunkeld: 'scottish', Moray: 'scottish', Fife: 'scottish', Mar: 'scottish',
   Strathearn: 'scottish', Galloway: 'scottish', Northumbria: 'english', Jiménez: 'castilian', Lara: 'castilian', Supplinburg: 'german',
   Meschin: 'anglo-norman', Roumare: 'anglo-norman', FitzJohn: 'anglo-norman', Brus: 'anglo-norman', Boulogne: 'french',
+  Léon: 'breton', Fougères: 'breton', Aberffraw: 'welsh', Mathrafal: 'welsh', Dinefwr: 'welsh', Windsor: 'anglo-norman', Albon: 'burgundian',
+  Forez: 'burgundian', Staufen: 'german', Lorraine: 'french', Louvain: 'flemish', Hainaut: 'french', Flandre: 'flemish', Vermandois: 'french',
+  Portugal: 'galician', Traba: 'galician', 'Banu Ghaniya': 'andalusi', 'Banu Hud': 'andalusi', Lamtuna: 'andalusi',
 };
 const SEAT_CULTURE: Record<string, string> = {
   Poitiers: 'poitevin', Lusignan: 'poitevin', Thouars: 'poitevin', Châtellerault: 'poitevin', 'La Rochelle': 'poitevin', Saintes: 'poitevin',
@@ -122,6 +130,10 @@ const SEAT_CULTURE: Record<string, string> = {
   Urgell: 'catalan', Barcelona: 'catalan', Girona: 'catalan', Perpignan: 'catalan',
   Dijon: 'burgundian', Autun: 'burgundian', Chalon: 'burgundian', Mâcon: 'burgundian', Auxerre: 'burgundian', Besançon: 'burgundian', Dole: 'burgundian',
   Glasgow: 'scottish', Dunfermline: 'scottish', Perth: 'scottish', Aberdeen: 'scottish', Elgin: 'scottish', Kirkcudbright: 'scottish', Lochmaben: 'scottish',
+  Rennes: 'breton', Quimper: 'breton', 'Saint-Pol': 'breton', Fougères: 'breton', Vannes: 'breton', Bangor: 'welsh', Mathrafal: 'welsh', Dinefwr: 'welsh',
+  Pembroke: 'welsh', Cardiff: 'welsh', Arles: 'toulousain', Avignon: 'toulousain', Grenoble: 'burgundian', Lyon: 'burgundian', Chambéry: 'burgundian',
+  Strasbourg: 'german', Nancy: 'french', Aachen: 'german', Leuven: 'flemish', Mons: 'french', Bruges: 'flemish', 'Saint-Omer': 'flemish',
+  Guimarães: 'galician', Coimbra: 'galician', Santiago: 'galician', Lleida: 'andalusi', Tortosa: 'andalusi', Valencia: 'andalusi',
 };
 
 interface CountySpec { name: string; seat: string; lon: number; lat: number; holder: string; coastal?: boolean; h: [number, number, number, number]; culture?: string }
@@ -219,6 +231,43 @@ const COUNTIES: CountySpec[] = [
   { name: 'Carcassès', seat: 'Carcassonne', lon: 2.35, lat: 43.21, holder: 'ba4', h: [1, 3, 0, 0] },
   { name: 'Narbonnais', seat: 'Narbonne', lon: 3.00, lat: 43.18, holder: 'ay2', coastal: true, h: [2, 1, 1, 1] },
   { name: 'Montpelhièr', seat: 'Montpellier', lon: 3.88, lat: 43.61, holder: 'gu6', coastal: true, h: [2, 1, 0, 1] },
+  // Brittany beyond Nantes
+  { name: 'Rennes', seat: 'Rennes', lon: -1.68, lat: 48.11, holder: 'co3', h: [2, 2, 1, 0] },
+  { name: 'Cornouaille', seat: 'Quimper', lon: -4.1, lat: 48.0, holder: 'co3', coastal: true, h: [1, 1, 2, 1] },
+  { name: 'Léon', seat: 'Saint-Pol', lon: -3.98, lat: 48.6, holder: 'hle', coastal: true, h: [1, 2, 1, 1] },
+  { name: 'Fougères', seat: 'Fougères', lon: -1.2, lat: 48.35, holder: 'rfo', h: [1, 3, 0, 0] },
+  { name: 'Broërec', seat: 'Vannes', lon: -2.76, lat: 47.66, holder: 'co3', coastal: true, h: [1, 1, 1, 1] },
+  // Wales
+  { name: 'Gwynedd', seat: 'Bangor', lon: -4.13, lat: 53.2, holder: 'gac', coastal: true, h: [1, 2, 2, 1] },
+  { name: 'Powys', seat: 'Mathrafal', lon: -3.25, lat: 52.66, holder: 'mab', h: [0, 2, 1, 0] },
+  { name: 'Deheubarth', seat: 'Dinefwr', lon: -4.0, lat: 51.88, holder: 'gar', h: [1, 2, 1, 0] },
+  { name: 'Pembroke', seat: 'Pembroke', lon: -4.85, lat: 51.68, holder: 'gow', coastal: true, h: [1, 2, 0, 1] },
+  { name: 'Glamorgan', seat: 'Cardiff', lon: -3.18, lat: 51.52, holder: 'rog', coastal: true, h: [1, 3, 1, 1] },
+  // the Rhône and Provence: the Kingdom of Arles
+  { name: 'Provence', seat: 'Arles', lon: 4.63, lat: 43.68, holder: 'rb3', h: [2, 2, 2, 1], coastal: true },
+  { name: 'Avignon', seat: 'Avignon', lon: 4.81, lat: 43.95, holder: 'aj', h: [2, 1, 1, 0] },
+  { name: 'Viennois', seat: 'Grenoble', lon: 5.72, lat: 45.19, holder: 'gu3', h: [1, 2, 1, 0] },
+  { name: 'Lyonnais', seat: 'Lyon', lon: 4.83, lat: 45.76, holder: 'gfo', h: [3, 1, 2, 0] },
+  { name: 'Savoy', seat: 'Chambéry', lon: 5.92, lat: 45.57, holder: 'am3', h: [1, 3, 1, 0] },
+  // the Empire's western edge
+  { name: 'Alsace', seat: 'Strasbourg', lon: 7.75, lat: 48.58, holder: 'fr2', h: [2, 2, 2, 0] },
+  { name: 'Lorraine', seat: 'Nancy', lon: 6.18, lat: 48.69, holder: 'si1', h: [1, 2, 1, 0] },
+  { name: 'Aachen', seat: 'Aachen', lon: 6.08, lat: 50.78, holder: 'lo3', h: [2, 2, 3, 0] },
+  { name: 'Brabant', seat: 'Leuven', lon: 4.7, lat: 50.88, holder: 'go1', h: [2, 2, 1, 0] },
+  { name: 'Hainaut', seat: 'Mons', lon: 3.95, lat: 50.45, holder: 'bh4', h: [1, 2, 1, 0] },
+  // Flanders, Vermandois, the Vexin
+  { name: 'Flanders', seat: 'Bruges', lon: 3.22, lat: 51.2, holder: 'chf', coastal: true, h: [3, 2, 2, 2] },
+  { name: 'Artois', seat: 'Saint-Omer', lon: 2.25, lat: 50.75, holder: 'wyp', h: [2, 1, 1, 0] },
+  { name: 'Vermandois', seat: 'Saint-Quentin', lon: 3.29, lat: 49.85, holder: 'rv1', h: [2, 2, 1, 0] },
+  { name: 'Norman Vexin', seat: 'Gisors', lon: 1.78, lat: 49.28, holder: 'he1', h: [0, 3, 0, 0] },
+  // Portugal and Galicia
+  { name: 'Portucale', seat: 'Guimarães', lon: -8.3, lat: 41.44, holder: 'ter', h: [1, 2, 2, 0] },
+  { name: 'Coimbra', seat: 'Coimbra', lon: -8.43, lat: 40.2, holder: 'ter', h: [2, 2, 1, 0] },
+  { name: 'Galicia', seat: 'Santiago', lon: -8.54, lat: 42.88, holder: 'pfr', h: [2, 1, 3, 1] },
+  // the Almoravid frontier
+  { name: 'Lleida', seat: 'Lleida', lon: 0.62, lat: 41.62, holder: 'shd', h: [2, 2, 0, 0] },
+  { name: 'Tortosa', seat: 'Tortosa', lon: 0.52, lat: 40.81, holder: 'alm', coastal: true, h: [2, 2, 0, 1] },
+  { name: 'Valencia', seat: 'Valencia', lon: -0.45, lat: 39.5, holder: 'wal', coastal: true, h: [3, 2, 0, 2] },
 ];
 
 /** lordship seat -> the map county it lies in. Aquitaine is five counties (Poitou, Saintonge, Limousin,
@@ -232,6 +281,7 @@ const WITHIN: Record<string, string> = {
   Girona: 'Barcelona', Huesca: 'Jaca', Tudela: 'Zaragoza', Lara: 'Burgos', Valladolid: 'León', Segovia: 'Toledo',
   Canterbury: 'London', Lewes: 'London', Wallingford: 'Winchester', Exeter: 'Gloucester', Lincoln: 'Huntingdon',
   Roxburgh: 'Edinburgh', Kirkcudbright: 'Glasgow', Lochmaben: 'Glasgow', Perth: 'Dunfermline', Aberdeen: 'Elgin',
+  'Saint-Pol': 'Quimper', Fougères: 'Rennes', Vannes: 'Nantes', Pembroke: 'Dinefwr', Avignon: 'Arles', Gisors: 'Rouen', 'Saint-Omer': 'Bruges',
 };
 
 /** a family native to each county, named for a castle or place within it */
@@ -244,12 +294,16 @@ const NATIVE: Record<string, string> = {
   Pamplona: 'Aibar', Zaragoza: 'Luna', Jaca: 'Atarés', Nájera: 'Haro', Soria: 'Almazán', León: 'Froilaz', Burgos: 'Castro',
   Toledo: 'Guzmán', London: 'Mandeville', Winchester: 'Port', Gloucester: 'Berkeley', Huntingdon: 'Quincy', Chester: 'Montalt',
   York: 'Percy', Carlisle: 'Lucy', Bamburgh: 'Umfraville', Edinburgh: 'Dunbar', Glasgow: 'Lennox', Dunfermline: 'Abernethy', Elgin: 'Ross',
+  Rennes: 'Vitré', Quimper: 'Pont-l\'Abbé', Bangor: 'Ednyfed', Mathrafal: 'Cyfeiliog', Dinefwr: 'Cadifor', Cardiff: 'Sully', Arles: 'Baux',
+  Grenoble: 'Sassenage', Lyon: 'Beaujeu', Chambéry: 'Miolans', Strasbourg: 'Ochsenstein', Nancy: 'Lunéville', Aachen: 'Jülich', Leuven: 'Wezemaal',
+  Mons: 'Avesnes', Bruges: 'Gistel', 'Saint-Quentin': 'Guise', Guimarães: 'Sousa', Coimbra: 'Bragança', Santiago: 'Andrade',
+  Lleida: 'Banu Tujib', Tortosa: 'Banu Sumadih', Valencia: 'Banu Mardanish',
 };
 
 const PEOPLE: CharSpec[] = [
   // France
   { key: 'lo6', name: 'Louis', house: 'France', born: 1081, epithet: 'le Gros', traits: ['brave', 'honest', 'ambitious'], skills: sk(12, 9, 10, 6), gold: 200, prestige: 800, spouse: 'adq' },
-  { key: 'adq', name: 'Adélaïde', house: 'Maurienne', sex: 'F', born: 1092, traits: ['pious', 'calm'], liege: 'lo6' },
+  { key: 'adq', name: 'Adélaïde', house: 'Maurienne', sex: 'F', born: 1092, father: 'hm2', traits: ['pious', 'calm'], liege: 'lo6' },
   { key: 'ph', name: 'Philippe', house: 'France', born: 1116, father: 'lo6', mother: 'adq' },
   { key: 'lo7', name: 'Louis', house: 'France', born: 1120, father: 'lo6', mother: 'adq', traits: ['pious', 'humble'] },
   // Poitiers (Ramnulfids)
@@ -301,7 +355,7 @@ const PEOPLE: CharSpec[] = [
   // Normandy & Blois
   { key: 'wc', name: 'Guillaume', house: 'Normandie', born: 1028, epithet: 'le Conquérant', dead: 1087 },
   { key: 'he1', name: 'Henri', house: 'Normandie', born: 1068, epithet: 'Beauclerc', father: 'wc', traits: ['greedy', 'calm', 'deceitful', 'ambitious'], skills: sk(12, 12, 15, 13), gold: 600, prestige: 1200, spouse: 'adz', culture: 'anglo-norman' },
-  { key: 'adz', name: 'Adélaïde', house: 'Louvain', sex: 'F', born: 1103, liege: 'he1' },
+  { key: 'adz', name: 'Adélaïde', house: 'Louvain', sex: 'F', born: 1103, father: 'go1', liege: 'he1' },
   { key: 'emp', name: 'Mathilde', house: 'Normandie', sex: 'F', born: 1102, epithet: "l'Emperesse", father: 'he1', traits: ['proud', 'ambitious', 'wrathful'], skills: sk(6, 7, 9, 8), liege: 'he1', prestige: 500 },
   { key: 'rog', name: 'Robert', house: 'Normandie', born: 1090, epithet: 'de Gloucester', father: 'he1', traits: ['honest', 'brave', 'calm'], skills: sk(12, 10, 9, 6), liege: 'he1', culture: 'anglo-norman', bastard: true, prestige: 300 },
   { key: 'rc', name: 'Robert', house: 'Normandie', born: 1051, epithet: 'Courteheuse', father: 'wc', traits: ['brave', 'generous', 'content'], skills: sk(13, 8, 3, 4), liege: 'he1' },
@@ -356,8 +410,48 @@ const PEOPLE: CharSpec[] = [
   { key: 'gch', name: 'Guillaume', house: 'Chalon', born: 1090, traits: ['greedy', 'wrathful'], liege: 'hu2', culture: 'burgundian' },
   { key: 'lo3', name: 'Lothaire', house: 'Supplinburg', born: 1075, epithet: "l'Empereur", traits: ['pious', 'ambitious', 'calm'], skills: sk(12, 12, 10, 8), culture: 'german', prestige: 1200, gold: 500 },
   // León and Castile
-  { key: 'urr', name: 'Urraca', house: 'Jiménez', sex: 'F', born: 1079, epithet: 'la Temeraria', traits: ['ambitious', 'proud', 'deceitful'], skills: sk(7, 10, 10, 12), gold: 250, prestige: 800, culture: 'castilian' },
+  { key: 'urr', name: 'Urraca', house: 'Jiménez', sex: 'F', born: 1079, father: 'a6', epithet: 'la Temeraria', traits: ['ambitious', 'proud', 'deceitful'], skills: sk(7, 10, 10, 12), gold: 250, prestige: 800, culture: 'castilian' },
   { key: 'a7', name: 'Alfonso', house: 'Ivrea', born: 1105, epithet: 'el Emperador', father: 'rbg', mother: 'urr', traits: ['ambitious', 'calm', 'brave'], skills: sk(13, 12, 11, 9), liege: 'urr', culture: 'castilian', prestige: 400, gold: 100 },
+  // Brittany
+  { key: 'hle', name: 'Hervé', house: 'Léon', born: 1080, liege: 'co3', traits: ['proud', 'brave'] },
+  { key: 'rfo', name: 'Raoul', house: 'Fougères', born: 1092, liege: 'co3', traits: ['ambitious', 'brave'] },
+  // Wales: Gwynedd's old king, his daughter Gwenllian wed to Deheubarth, and Nest at Pembroke
+  { key: 'gac', name: 'Gruffudd', house: 'Aberffraw', born: 1055, epithet: 'ap Cynan', traits: ['brave', 'ambitious', 'calm'], skills: sk(12, 9, 8, 7), prestige: 500, gold: 80, culture: 'welsh', spouse: 'ang' },
+  { key: 'ang', name: 'Angharad', house: 'Mathrafal', sex: 'F', born: 1065, liege: 'gac', culture: 'welsh' },
+  { key: 'ogw', name: 'Owain', house: 'Aberffraw', born: 1100, father: 'gac', mother: 'ang', traits: ['brave', 'ambitious', 'proud'], skills: sk(14, 9, 8, 6), liege: 'gac', culture: 'welsh' },
+  { key: 'cdw', name: 'Cadwaladr', house: 'Aberffraw', born: 1104, father: 'gac', mother: 'ang', traits: ['wrathful', 'deceitful', 'ambitious'], liege: 'gac', culture: 'welsh' },
+  { key: 'gwl', name: 'Gwenllian', house: 'Aberffraw', sex: 'F', born: 1097, father: 'gac', mother: 'ang', traits: ['brave', 'proud'], skills: sk(10, 6, 5, 5), culture: 'welsh', spouse: 'gar', liege: 'gar' },
+  { key: 'mab', name: 'Maredudd', house: 'Mathrafal', born: 1047, epithet: 'ap Bleddyn', traits: ['deceitful', 'calm'], skills: sk(9, 10, 7, 11), culture: 'welsh', prestige: 250 },
+  { key: 'rht', name: 'Rhys', house: 'Dinefwr', born: 1040, epithet: 'ap Tewdwr', dead: 1093 },
+  { key: 'gar', name: 'Gruffudd', house: 'Dinefwr', born: 1090, epithet: 'ap Rhys', father: 'rht', traits: ['ambitious', 'vengeful', 'brave'], skills: sk(11, 7, 5, 8), culture: 'welsh', prestige: 150 },
+  { key: 'nst', name: 'Nest', house: 'Dinefwr', sex: 'F', born: 1085, father: 'rht', traits: ['ambitious', 'deceitful'], skills: sk(2, 12, 6, 10), culture: 'welsh', spouse: 'gow', liege: 'gow' },
+  { key: 'gow', name: 'Gerald', house: 'Windsor', born: 1070, epithet: 'de Windsor', traits: ['calm', 'brave', 'honest'], skills: sk(11, 7, 9, 5), liege: 'he1', culture: 'anglo-norman' },
+  // the Rhône: Savoy is the French queen's brother
+  { key: 'hm2', name: 'Humbert', house: 'Maurienne', born: 1065, dead: 1103 },
+  { key: 'am3', name: 'Amédée', house: 'Maurienne', born: 1095, father: 'hm2', traits: ['pious', 'ambitious', 'brave'], skills: sk(10, 10, 8, 6), liege: 'lo3', culture: 'burgundian' },
+  { key: 'gu3', name: 'Guigues', house: 'Albon', born: 1070, epithet: 'le Gras', traits: ['greedy', 'calm'], liege: 'lo3', culture: 'burgundian' },
+  { key: 'gfo', name: 'Guy', house: 'Forez', born: 1090, traits: ['pious', 'content'], liege: 'lo3', culture: 'burgundian' },
+  // the Empire's west: Staufen lost the crown to Lothaire this year, and has not forgiven it
+  { key: 'fr2', name: 'Friedrich', house: 'Staufen', born: 1090, epithet: 'der Einäugige', traits: ['proud', 'ambitious', 'brave'], skills: sk(13, 8, 8, 6), liege: 'lo3', culture: 'german', prestige: 450, gold: 120 },
+  { key: 'kr3', name: 'Konrad', house: 'Staufen', born: 1093, traits: ['ambitious', 'brave', 'proud'], skills: sk(11, 9, 6, 7), liege: 'fr2', culture: 'german' },
+  { key: 'si1', name: 'Simon', house: 'Lorraine', born: 1076, traits: ['pious', 'honest'], liege: 'lo3', culture: 'french' },
+  { key: 'go1', name: 'Godefroy', house: 'Louvain', born: 1060, epithet: 'le Barbu', traits: ['brave', 'proud'], skills: sk(11, 8, 7, 6), liege: 'lo3', culture: 'flemish', prestige: 300 },
+  { key: 'bh4', name: 'Baudouin', house: 'Hainaut', born: 1108, traits: ['brave', 'wrathful'], liege: 'lo3', culture: 'french' },
+  // Flanders: the good count, and the bastard who wants his place
+  { key: 'chf', name: 'Charles', house: 'Flandre', born: 1083, epithet: 'le Bon', traits: ['pious', 'honest', 'calm'], skills: sk(9, 11, 12, 5), liege: 'lo6', culture: 'flemish', prestige: 450, gold: 200 },
+  { key: 'wyp', name: 'Guillaume', house: 'Flandre', born: 1090, epithet: "d'Ypres", traits: ['ambitious', 'brave', 'deceitful'], skills: sk(13, 6, 6, 9), liege: 'chf', culture: 'flemish', bastard: true },
+  { key: 'rv1', name: 'Raoul', house: 'Vermandois', born: 1085, traits: ['ambitious', 'brave', 'greedy'], skills: sk(11, 9, 8, 7), liege: 'lo6', culture: 'french', prestige: 250 },
+  // Portugal: a countess, her Galician lover, and a son who means to rule
+  { key: 'a6', name: 'Alfonso', house: 'Jiménez', born: 1040, epithet: 'el Bravo', dead: 1109 },
+  { key: 'hbp', name: 'Henri', house: 'Portugal', born: 1066, epithet: 'de Bourgogne', dead: 1112 },
+  { key: 'ter', name: 'Teresa', house: 'Jiménez', sex: 'F', born: 1080, father: 'a6', traits: ['ambitious', 'proud', 'deceitful'], skills: sk(5, 10, 8, 10), liege: 'urr', culture: 'galician', prestige: 300, gold: 100, bastard: true },
+  { key: 'afh', name: 'Afonso', house: 'Portugal', born: 1109, epithet: 'Henriques', father: 'hbp', mother: 'ter', traits: ['ambitious', 'brave', 'proud'], skills: sk(10, 7, 7, 6), liege: 'ter', culture: 'galician' },
+  { key: 'pfr', name: 'Pedro', house: 'Traba', born: 1070, epithet: 'Fróilaz', traits: ['ambitious', 'calm'], skills: sk(9, 11, 9, 10), liege: 'urr', culture: 'galician', prestige: 250 },
+  { key: 'fpt', name: 'Fernando', house: 'Traba', born: 1090, epithet: 'Pérez', father: 'pfr', traits: ['ambitious', 'deceitful'], skills: sk(9, 10, 8, 9), liege: 'ter', culture: 'galician' },
+  // the Almoravid frontier
+  { key: 'wal', name: 'Yahya', house: 'Banu Ghaniya', born: 1090, traits: ['brave', 'pious', 'ambitious'], skills: sk(13, 8, 9, 7), culture: 'andalusi', prestige: 400, gold: 150 },
+  { key: 'shd', name: 'Sulayman', house: 'Banu Hud', born: 1095, traits: ['deceitful', 'ambitious'], liege: 'wal', culture: 'andalusi' },
+  { key: 'alm', name: 'Ali', house: 'Lamtuna', born: 1088, traits: ['brave', 'wrathful'], liege: 'wal', culture: 'andalusi' },
   { key: 'pla', name: 'Pedro', house: 'Lara', born: 1080, traits: ['ambitious', 'deceitful', 'brave'], skills: sk(10, 9, 8, 12), liege: 'urr', culture: 'castilian', prestige: 250 },
 ];
 
@@ -395,7 +489,7 @@ export function newGame(seed: number, startKey: string): Game {
       historical: true, gold: p.gold ?? ri(15, 40), prestige: p.prestige ?? ri(50, 200), culture: p.culture ?? HOUSE_CULTURE[p.house] ?? 'french', bastard: p.bastard,
       ...(p.traits ? { traits: p.traits } : {}), ...(p.skills ? { skills: p.skills } : {}),
     });
-    if (p.dead) { c.alive = false; c.died = p.dead; }
+    if (p.dead) { c.alive = false; c.died = p.dead; noteDeath(); }
     K[p.key] = c;
   }
   for (const p of PEOPLE) {
@@ -424,18 +518,39 @@ export function newGame(seed: number, startKey: string): Game {
   const mk = (name: string, short: string, tier: 3 | 4, holder: string, seat: string, dj: string[], color: string) =>
     g.titles.push({ id: newId(), name, short, tier, holder: K[holder].id, seat: kid(seat), dejure: dj.map(kid), created: -400, color });
   const IBERIA = ['Pamplona', 'Jaca', 'Huesca', 'Zaragoza', 'Tudela', 'Urgell', 'Barcelona', 'Girona'];
-  const ENGLAND = ['London', 'Winchester', 'Canterbury', 'Lewes', 'Wallingford', 'Gloucester', 'Exeter', 'Huntingdon', 'Lincoln', 'Chester', 'York', 'Carlisle', 'Bamburgh'];
+  const WALES = ['Bangor', 'Mathrafal', 'Dinefwr'];
+  const PORTUGAL = ['Guimarães', 'Coimbra'];
+  const ANDALUS = ['Lleida', 'Tortosa', 'Valencia'];
+  const GERMANY = ['Aachen', 'Strasbourg', 'Nancy', 'Leuven', 'Mons'];
+  const ARLES = ['Besançon', 'Dole', 'Arles', 'Avignon', 'Grenoble', 'Lyon', 'Chambéry'];
+  const ENGLAND = ['Cardiff', 'Pembroke', 'London', 'Winchester', 'Canterbury', 'Lewes', 'Wallingford', 'Gloucester', 'Exeter', 'Huntingdon', 'Lincoln', 'Chester', 'York', 'Carlisle', 'Bamburgh'];
   const SCOTLAND = ['Edinburgh', 'Roxburgh', 'Glasgow', 'Dunfermline', 'Perth', 'Aberdeen', 'Elgin', 'Kirkcudbright', 'Lochmaben'];
-  const CASTILE = ['León', 'Burgos', 'Lara', 'Valladolid', 'Segovia', 'Toledo', 'Soria'];
+  const CASTILE = ['León', 'Burgos', 'Lara', 'Valladolid', 'Segovia', 'Toledo', 'Soria', 'Santiago', ...PORTUGAL];
   const EMPIRE = ['Besançon', 'Dole'];
-  const notFrance = new Set([...IBERIA, ...ENGLAND, ...SCOTLAND, ...CASTILE, ...EMPIRE, 'Nájera']);
+  const notFrance = new Set([...IBERIA, ...ENGLAND, ...SCOTLAND, ...CASTILE, ...EMPIRE, ...WALES, ...ANDALUS, ...GERMANY, ...ARLES, 'Nájera']);
   mk('Kingdom of France', 'France', 4, 'lo6', 'Paris', g.counties.map(k => k.seat).filter(x => !notFrance.has(x)), '#1f3f8f');
   mk('Kingdom of England', 'England', 4, 'he1', 'London', ENGLAND, '#9e1b22');
+  g.titles[g.titles.length - 1].historic = WALES.map(kid);   // the English crown claims overlordship of the Welsh princes
   mk('Kingdom of Scotland', 'Scotland', 4, 'dv1', 'Edinburgh', SCOTLAND, '#2a4a8a');
   g.titles[g.titles.length - 1].historic = [kid('Carlisle'), kid('Bamburgh')];
   mk('Kingdom of León and Castile', 'Castile', 4, 'urr', 'Burgos', CASTILE, '#7a1a3a');
-  g.titles[g.titles.length - 1].historic = [kid('Nájera')];
-  mk('Kingdom of Arles', 'Arles', 4, 'lo3', 'Besançon', EMPIRE, '#3a3a3a');
+  g.titles[g.titles.length - 1].historic = [kid('Nájera'), kid('Valencia')];   // and the Cid's Valencia
+  mk('Kingdom of Arles', 'Arles', 4, 'lo3', 'Arles', ARLES, '#3a3a3a');
+  mk('Kingdom of Germany', 'Germany', 4, 'lo3', 'Aachen', GERMANY, '#1a1a1a');
+  mk('Kingdom of Gwynedd', 'Gwynedd', 4, 'gac', 'Bangor', ['Bangor'], '#2a7a2a');
+  mk('Principality of Powys', 'Powys', 3, 'mab', 'Mathrafal', ['Mathrafal'], '#b02a2a');
+  g.titles[g.titles.length - 1].rank = ['Prince', 'Princess'];
+  mk('Principality of Deheubarth', 'Deheubarth', 3, 'gar', 'Dinefwr', ['Dinefwr'], '#c4a02a');
+  g.titles[g.titles.length - 1].rank = ['Prince', 'Princess']; g.titles[g.titles.length - 1].historic = [kid('Pembroke')];
+  mk('County of Portugal', 'Portugal', 3, 'ter', 'Guimarães', PORTUGAL, '#2a5a9a');
+  g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
+  mk('Almoravid Emirate in al-Andalus', 'al-Andalus', 4, 'wal', 'Valencia', ANDALUS, '#1a6a5a');
+  g.titles[g.titles.length - 1].rank = ['Emir', 'Emira'];
+  mk('County of Flanders', 'Flanders', 3, 'chf', 'Bruges', ['Bruges', 'Saint-Omer'], '#e8c33a');
+  g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
+  mk('County of Provence', 'Provence', 3, 'rb3', 'Arles', ['Arles', 'Avignon'], '#f0c419');
+  g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
+  g.titles[g.titles.length - 1].heldOf = g.titles.find(t => t.short === 'Arles')!.id;
   mk('County of Burgundy', 'Franche-Comté', 3, 'rn3', 'Besançon', EMPIRE, '#2a4a8a');
   g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
   g.titles[g.titles.length - 1].heldOf = g.titles.find(t => t.short === 'Arles')!.id;
@@ -443,16 +558,17 @@ export function newGame(seed: number, startKey: string): Game {
   g.titles[g.titles.length - 1].rank = ['Earl', 'Countess'];
   g.titles[g.titles.length - 1].heldOf = g.titles.find(t => t.short === 'England')!.id;
   mk('Kingdom of Aragon', 'Aragon', 4, 'al1', 'Zaragoza', ['Zaragoza', 'Huesca', 'Jaca'], '#e3b51e');
+  g.titles[g.titles.length - 1].historic = [kid('Lleida')];
   mk('Kingdom of Navarre', 'Navarre', 4, 'al1', 'Pamplona', ['Pamplona', 'Tudela', 'Nájera'], '#9b1c2c');
-  mk('Duchy of Normandy', 'Normandy', 3, 'he1', 'Rouen', ['Rouen', 'Évreux'], '#b3121f');
+  mk('Duchy of Normandy', 'Normandy', 3, 'he1', 'Rouen', ['Rouen', 'Évreux', 'Gisors'], '#b3121f');
   // Henry is a king in England, but for Normandy he is the French king's man
   g.titles[g.titles.length - 1].heldOf = g.titles.find(t => t.short === 'France')!.id;
   mk('Duchy of Burgundy', 'Burgundy', 3, 'hu2', 'Dijon', ['Dijon', 'Nevers', 'Auxerre', 'Autun', 'Chalon', 'Mâcon'], '#1f4f9a');
   mk('County of Barcelona', 'Barcelona', 3, 'rb3', 'Barcelona', ['Barcelona', 'Girona', 'Urgell', 'Perpignan'], '#f0c419');
-  g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
+  g.titles[g.titles.length - 1].rank = ['Count', 'Countess']; g.titles[g.titles.length - 1].historic = [kid('Tortosa')];
   mk('Duchy of Aquitaine', 'Aquitaine', 3, 'w9', 'Poitiers', ['Poitiers', 'Lusignan', 'Thouars', 'Châtellerault', 'La Rochelle', 'Saintes', 'Angoulême', 'Limoges', 'Le Dorat', 'Périgueux', 'Clermont'], '#c8a02a');
   mk('Duchy of Gascony', 'Gascony', 3, 'w9', 'Bordeaux', ['Bordeaux', 'Bazas', 'Agen', 'Auch', 'Morlaàs', 'Tarbes', 'Dax', 'Bayonne'], '#b2242a');
-  mk('Duchy of Brittany', 'Brittany', 3, 'co3', 'Nantes', ['Nantes'], '#dddddd');
+  mk('Duchy of Brittany', 'Brittany', 3, 'co3', 'Nantes', ['Nantes', 'Rennes', 'Quimper', 'Saint-Pol', 'Fougères', 'Vannes'], '#dddddd');
 
   // populate: spouses, children and household knights for landed lords without them
   for (const c of Object.values(g.chars)) {
@@ -498,6 +614,18 @@ export function newGame(seed: number, startKey: string): Game {
   }
   // seeded grudges & bonds from history
   remember(K.am1.id, { about: K.w9.id, text: 'Took my wife Dangereuse as his mistress', value: -70, fade: 0, tag: 'wife' });
+  remember(K.fr2.id, { about: K.lo3.id, text: 'Took the crown that should have been ours', value: -55, fade: 0 });
+  remember(K.kr3.id, { about: K.lo3.id, text: 'Took the crown that should have been ours', value: -45, fade: 0 });
+  remember(K.ter.id, { about: K.fpt.id, text: 'Lover', value: 50, fade: 0 });
+  remember(K.fpt.id, { about: K.ter.id, text: 'Lover', value: 45, fade: 0 });
+  remember(K.afh.id, { about: K.fpt.id, text: 'A Galician rules my mother and my land', value: -50, fade: 0 });
+  remember(K.afh.id, { about: K.ter.id, text: 'Keeps Portugal from me', value: -25, fade: 0 });
+  remember(K.gar.id, { about: K.he1.id, text: 'His Normans hold my father\'s lands', value: -40, fade: 0 });
+  remember(K.wyp.id, { about: K.chf.id, text: 'Stands between me and Flanders', value: -15, fade: 0, secret: true });
+  remember(K.wal.id, { about: K.al1.id, text: 'Took Zaragoza from the faithful', value: -60, fade: 0 });
+  remember(K.al1.id, { about: K.wal.id, text: 'Holds Christian lands', value: -40, fade: 0 });
+  K.afh.claims.push(...g.counties.filter(k => ['Guimarães', 'Coimbra'].includes(k.seat)).map(k => k.id));
+  K.wyp.claims.push(g.counties.find(k => k.seat === 'Bruges')!.id);
   remember(K.w10.id, { about: K.w9.id, text: 'Flaunts his mistress at court', value: -30, fade: 60 });
   remember(K.aen.id, { about: K.w9.id, text: 'Shamed my father', value: -20, fade: 60 });
   remember(K.dan.id, { about: K.w9.id, text: 'Lover', value: 50, fade: 0 });

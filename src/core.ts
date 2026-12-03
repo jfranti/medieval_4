@@ -25,7 +25,21 @@ export const newId = () => G.nextId++;
 export const C = (id: number | undefined): Character => G.chars[id as number];
 export const has = (c: Character, t: Trait) => c.traits.includes(t);
 export const age = (c: Character) => (c.alive ? year(G.turn) : (c.died ?? year(G.turn))) - c.born;
-export const living = () => Object.values(G.chars).filter(c => c.alive);
+/** the living, cached until someone is born or dies (or a new game is loaded). Frozen: copy before sorting. */
+let livC: { g: unknown; next: number; deaths: number; arr: readonly Character[] } | undefined;
+let deaths = 0;
+export const noteDeath = () => { deaths++; };
+export const living = (): Character[] => {
+  if (!livC || livC.g !== G || livC.next !== G.nextId || livC.deaths !== deaths)
+    livC = { g: G, next: G.nextId, deaths, arr: Object.freeze(Object.values(G.chars).filter(c => c.alive)) };
+  return livC.arr as Character[];
+};
+/** the living lords who hold land, each once */
+export function landedLords(): Character[] {
+  const seen = new Set<number>(); const out: Character[] = [];
+  for (const k of G.counties) { if (seen.has(k.holder)) continue; seen.add(k.holder); const c = G.chars[k.holder]; if (c?.alive) out.push(c); }
+  return out;
+}
 export const countiesOf = (id: number) => G.counties.filter(k => k.holder === id);
 export const isLanded = (c: Character) => G.counties.some(k => k.holder === c.id);
 export const houseName = (c: Character) => G.houses[c.house]?.name ?? '';
@@ -41,7 +55,7 @@ export const link = (c: Character | number) => {
 export const klink = (k: County) => `{{${k.id}|${k.seat}}}`;
 
 export function vassalsOf(id: number): Character[] {
-  return living().filter(c => c.liege === id && isLanded(c) && c.id !== id);
+  return landedLords().filter(c => c.liege === id && c.id !== id).sort((a, b) => a.id - b.id);
 }
 export function topLiege(id: number): number {
   let c = C(id); let guard = 0;
@@ -51,10 +65,15 @@ export function topLiege(id: number): number {
 /** all landed characters under id (recursive), excluding id */
 export function realmMembers(id: number): Character[] {
   const out: Character[] = []; const seen = new Set<number>([id]);
+  const under = new Map<number, Character[]>();
+  for (const c of landedLords()) if (c.liege !== undefined && c.liege !== c.id) {
+    const l = under.get(c.liege); if (l) l.push(c); else under.set(c.liege, [c]);
+  }
+  for (const l of under.values()) l.sort((a, b) => a.id - b.id);
   const stack = [id];
   while (stack.length) {
     const cur = stack.pop()!;
-    for (const v of vassalsOf(cur)) if (!seen.has(v.id)) { seen.add(v.id); out.push(v); stack.push(v.id); }
+    for (const v of under.get(cur) ?? []) if (!seen.has(v.id)) { seen.add(v.id); out.push(v); stack.push(v.id); }
   }
   return out;
 }
@@ -68,7 +87,8 @@ export function isAbove(liege: number, vassal: number): boolean {
   return false;
 }
 export function courtOf(id: number): Character[] {
-  return living().filter(c => c.liege === id && !isLanded(c) && c.id !== id && c.prisonerOf === undefined);
+  const held = new Set(G.counties.map(k => k.holder));
+  return living().filter(c => c.liege === id && !held.has(c.id) && c.id !== id && c.prisonerOf === undefined);
 }
 
 // ---- culture and region -----------------------------------------------------
@@ -92,8 +112,12 @@ export const CULTURES: Record<string, { name: string; group: string; color: stri
   burgundian: { name: 'Burgundian', group: 'oil', color: '#5a7ac0' },
   scottish: { name: 'Scottish', group: 'gaelic', color: '#3a7a8a' },
   castilian: { name: 'Castilian', group: 'iberian', color: '#8a3a3a' },
+  galician: { name: 'Galician-Portuguese', group: 'iberian', color: '#5a8a6a' },
+  welsh: { name: 'Welsh', group: 'brythonic', color: '#3a8a3a' },
+  flemish: { name: 'Flemish', group: 'german', color: '#c9a83a' },
+  andalusi: { name: 'Andalusi', group: 'arab', color: '#2a7a6a' },
 };
-const NEAR_GROUPS = new Set(['oil|norman', 'norman|english', 'occitan|iberian', 'oil|occitan', 'oil|breton', 'english|gaelic', 'oil|german']);
+const NEAR_GROUPS = new Set(['oil|norman', 'norman|english', 'occitan|iberian', 'oil|occitan', 'oil|breton', 'english|gaelic', 'oil|german', 'brythonic|english', 'brythonic|breton', 'brythonic|gaelic', 'brythonic|norman']);
 export const cultureOf = (c: Character | undefined) => c?.culture ?? 'french';
 export const groupOf = (cul: string) => CULTURES[cul]?.group ?? cul;
 /** 0 same, 1 same group, 2 near groups, 3 foreign */
@@ -232,8 +256,10 @@ export function houseHead(h: number): Character | undefined {
 export function houseHeadNow(h: number): Character | undefined {
   const m = houseMembers(h);
   if (!m.length) return undefined;
+  const held = new Set(G.counties.map(k => k.holder));
+  const size = new Map(m.map(c => [c.id, held.has(c.id) ? realmCounties(c.id).length : 0]));
   return m.sort((a, b) =>
-    realmCounties(b.id).length - realmCounties(a.id).length ||
+    size.get(b.id)! - size.get(a.id)! ||
     (a.sex === b.sex ? 0 : a.sex === 'M' ? -1 : 1) || a.born - b.born)[0];
 }
 

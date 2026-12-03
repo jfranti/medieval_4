@@ -1,7 +1,7 @@
 import { Character, Sex } from './model';
 import {
   G, C, age, living, countiesOf, titlesOf, vassalsOf, courtOf, chance, pick, ri, log, link, remember, memStrength,
-  has, houseHead, isLanded, klink, adjacentCounties, topLiege,
+  has, houseHead, isLanded, klink, adjacentCounties, topLiege, noteDeath,
 } from './core';
 import { makeChar, randomTraits, pickName } from './setup';
 import { year } from './model';
@@ -11,20 +11,25 @@ const yr = year;
 export function heirsOf(c: Character): Character[] {
   const kids = c.children.map(C).filter(x => x?.alive && !x.bastard)
     .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
-  const sib = living().filter(x => x.id !== c.id && !x.bastard && x.father !== undefined && x.father === c.father)
+  const L = living();
+  const sib = L.filter(x => x.id !== c.id && !x.bastard && x.father !== undefined && x.father === c.father)
     .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
   const grandkids = kids.length ? [] : c.children.map(C).flatMap(d => d ? d.children.map(C) : []).filter(x => x?.alive);
-  const house = living().filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !kids.includes(x) && !sib.includes(x))
+  const near = new Set([...kids, ...sib]);
+  const house = L.filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !near.has(x))
     .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
-  const nephews = living().filter(x => !x.bastard && [x.father, x.mother].some(p => p !== undefined && C(p)?.father !== undefined && C(p).father === c.father && c.father !== undefined && p !== c.id))
-    .filter(x => !kids.includes(x) && !sib.includes(x)).sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
-  const houseRest = house.filter(x => !nephews.includes(x));
+  const nephews = c.father === undefined ? [] : L.filter(x => !x.bastard && [x.father, x.mother].some(p => p !== undefined && p !== c.id && C(p)?.father === c.father))
+    .filter(x => !near.has(x)).sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
+  const nep = new Set(nephews);
+  const houseRest = house.filter(x => !nep.has(x));
   return [...kids, ...grandkids, ...sib, ...nephews, ...houseRest];
 }
 
+/** everyone at a lord's court, captives in other hands included: they all need a new lord when he dies */
+const household = (id: number) => living().filter(x => x.liege === id && x.id !== id && !isLanded(x));
 export function killChar(id: number, cause: string) {
   const c = C(id); if (!c?.alive) return;
-  c.alive = false; c.died = year(G.turn);
+  c.alive = false; c.died = year(G.turn); noteDeath();
   const lands = countiesOf(id); const titles = titlesOf(id);
   const spouse = c.spouse !== undefined ? C(c.spouse) : undefined;
   if (spouse) spouse.spouse = undefined;
@@ -56,9 +61,11 @@ export function killChar(id: number, cause: string) {
       const heirWasRuler = heir.liege === undefined && countiesOf(heir.id).length > keep.length;
       if (heir.liege === id || !heirWasRuler) heir.liege = c.liege;
     }
+    // a landless man's heir, who lived at his court, now serves the man he served
+    if (heir.liege === id) { let l = c.liege; while (l !== undefined && (l === heir.id || !C(l)?.alive)) l = l === heir.id ? undefined : C(l)?.liege; heir.liege = l; }
     if (heir.liege === heir.id) heir.liege = undefined;
     for (const v of vassalsOf(id)) if (v.id !== heir.id) v.liege = heir.id;
-    for (const ct of courtOf(id)) if (ct.id !== heir.id) ct.liege = heir.id;
+    for (const ct of household(id)) if (ct.id !== heir.id) ct.liege = heir.id;
     for (const w of G.wars) {
       if (w.attacker === id) w.attacker = heir.id; if (w.defender === id) w.defender = heir.id;
       w.attackers = w.attackers.map(x => x === id ? heir.id : x); w.defenders = w.defenders.map(x => x === id ? heir.id : x);
@@ -98,7 +105,7 @@ export function killChar(id: number, cause: string) {
         for (const k of lands) k.holder = elect.id;
         for (const t of titles) t.holder = elect.id;
         for (const v of vassalsOf(id)) if (v.id !== elect.id) v.liege = elect.id;
-        for (const ct of courtOf(id)) if (ct.id !== elect.id) ct.liege = elect.id;
+        for (const ct of household(id)) if (ct.id !== elect.id) ct.liege = elect.id;
         elect.prestige += 200;
         log(`${link(c)} died without heir. The magnates raised ${link(elect)} in his place.`, 'politics', [id, elect.id]);
         for (const v of vassalsOf(elect.id)) if (countiesOf(v.id).length >= countiesOf(elect.id).length - 1 && has(v, 'ambitious')) remember(v.id, { about: elect.id, text: 'Raised above his betters', value: -25, fade: 60 });
@@ -113,7 +120,7 @@ export function killChar(id: number, cause: string) {
     for (const k of lands) k.holder = l ?? k.holder;
     for (const t of titles) t.holder = l;
     for (const v of vassalsOf(id)) v.liege = l;
-    for (const ct of courtOf(id)) ct.liege = l;
+    for (const ct of household(id)) ct.liege = l;
     if (lands.length) log(`${link(c)} died without heir. The lands escheat to ${l !== undefined ? link(l) : 'nobody'}.`, 'politics', [id]);
     G.wars = G.wars.filter(w => w.attacker !== id && w.defender !== id);
   }

@@ -9,7 +9,7 @@
 import { Character } from './model';
 import {
   G, C, has, age, living, isLanded, countiesOf, realmCounties, vassalsOf, opinion, chance, log, link, klink,
-  remember, houseHead, closeKin, income, kin,
+  remember, houseHead, closeKin, income, kin, groupOf, cultureOf,
 } from './core';
 import { perform, marryWillingness, marry, Res, ok, no } from './actions';
 import { heirsOf } from './life';
@@ -25,6 +25,7 @@ export function betroth(actor: number, a: number, b: number, force = false): Res
   if (A.betrothed !== undefined || B.betrothed !== undefined) return no('Already promised to another.');
   if (A.sex === B.sex) return no('Must be a boy and a girl.');
   if (A.house === B.house) return no('Same house.');
+  if ((groupOf(cultureOf(A)) === 'arab') !== (groupOf(cultureOf(B)) === 'arab')) return no('They are of different faiths.');
   if (age(A) >= 15 && age(B) >= 15) return no('Both are of age: arrange a marriage instead.');
   const head = houseHead(B.house) ?? B;
   if (!force) {

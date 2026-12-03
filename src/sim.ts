@@ -1,4 +1,4 @@
-import { Character, CouncilSeat, Plot, Decision, HoldingKind, AmbitionKind } from './model';
+import { Character, CouncilSeat, Plot, Decision, HoldingKind, AmbitionKind, year } from './model';
 import {
   G, C, has, age, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, chance, pick, ri, rnd, log, link, klink,
   income, demesneLimit, kin, realmCounties, tierOf, titlesOf, remember, newId, why, houseHead, adjacentCounties,
@@ -146,7 +146,7 @@ export function endSeason() {
   ambitions();
   incidents();
   plotTick();
-  for (const c of shuffle(living())) if (!isPlayer(c.id) && A.canAct(c) && (isLanded(c) || c.house !== undefined)) think(c);
+  for (const c of shuffle([...living()])) if (!isPlayer(c.id) && A.canAct(c) && (isLanded(c) || c.house !== undefined)) think(c);
   prisoners();
   homageTick();
   warTick();
@@ -295,13 +295,19 @@ function buildSomething(c: Character) {
   A.build(c.id, k, kind);
 }
 
+/** a scratch memo for one pure scoring pass, where nothing changes hands */
+class Memo {
+  private r = new Map<number, number>(); private h = new Map<number, Character[]>();
+  realm(id: number) { let n = this.r.get(id); if (n === undefined) { n = realmCounties(id).length; this.r.set(id, n); } return n; }
+  heirs(c: Character) { let l = this.h.get(c.id); if (!l) { l = heirsOf(c); this.h.set(c.id, l); } return l; }
+}
 /** what a match could bring in land: an heiress, or a spouse near the head of a succession */
-export function prospect(x: Character): number {
+export function prospect(x: Character, memo?: Memo): number {
   let v = 0;
   for (const p of [x.father, x.mother].filter((p): p is number => p !== undefined).map(C)) {
     if (!p?.alive || !isLanded(p)) continue;
-    const at = heirsOf(p).indexOf(x); if (at < 0) continue;
-    v += realmCounties(p.id).length * (at === 0 ? 20 : at === 1 ? 6 : 2);
+    const at = (memo ? memo.heirs(p) : heirsOf(p)).indexOf(x); if (at < 0) continue;
+    v += (memo ? memo.realm(p.id) : realmCounties(p.id).length) * (at === 0 ? 20 : at === 1 ? 6 : 2);
   }
   if (isLanded(x)) v += countiesOf(x.id).length * 15;
   return v;
@@ -323,12 +329,14 @@ function bindingValue(head: Character, x: Character): number {
 }
 function arrangeMarriage(head: Character) {
   // children are promised young, above all heirs and heiresses; wards are their guardian's business
+  if (!isLanded(head) && head.house !== G.playerHouse) return;
+  const memo = new Memo();
   const singles = living().filter(x => x.house === head.house && x.spouse === undefined && x.betrothed === undefined && x.prisonerOf === undefined && !x.regency
-    && (age(x) >= 16 ? age(x) <= 40 : age(x) >= 3 && (heirsOf(head)[0]?.id === x.id || x.father === head.id) && chance(0.35)) && (isLanded(head) || head.house === G.playerHouse));
+    && (age(x) >= 16 ? age(x) <= 40 : age(x) >= 3 && (memo.heirs(head)[0]?.id === x.id || x.father === head.id) && chance(0.35)));
   const s = pick(singles); if (!s) return;
   const minAge = age(s) < 15 ? 1 : 16;
   const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && x.betrothed === undefined && !x.regency && age(x) >= minAge && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined && (age(s) >= 15 || age(x) < 30));
-  const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + realmCounties(houseHead(x.house)?.id ?? x.id).length * 4 + (isLanded(x) ? 30 : 0) + prospect(x) + bindingValue(head, x) }))
+  const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + memo.realm(houseHead(x.house)?.id ?? x.id) * 4 + (isLanded(x) ? 30 : 0) + prospect(x, memo) + bindingValue(head, x) }))
     .filter(o => o.w >= 0).sort((a, b) => b.w - a.w).slice(0, 4);
   const pickd = scored.length ? pick(scored).x : undefined; if (!pickd) return;
   const theirHead = houseHead(pickd.house);
@@ -509,6 +517,13 @@ export function repairHierarchy() {
     while (l !== undefined && (l === c.id || !C(l)?.alive)) l = l === c.id ? undefined : C(l)?.liege;
     const seen = new Set([c.id]);
     for (let x = l; x !== undefined; x = C(x).liege) { if (seen.has(x)) { l = undefined; break; } seen.add(x); }
-    if (l !== c.liege) { if ((globalThis as any).DEBUG_HIER) console.warn('repaired liege of', c.name, c.id, c.liege, '->', l); c.liege = l; }
+    if (l !== c.liege) {
+      if ((globalThis as any).DEBUG_HIER) {
+        const old = c.liege !== undefined ? C(c.liege) : undefined;
+        const why = c.liege === c.id ? 'self' : !old?.alive ? `dead liege (died ${old?.died}, landed ${isLanded(c)}, captive ${c.prisonerOf !== undefined}, exiled ${!!c.exiled}, native ${c.native !== undefined})` : 'loop';
+        console.warn('repaired liege of', c.name, c.id, c.liege, '->', l, why, 'now', year(G.turn), 'born', c.born, 'house', G.houses[c.house]?.name, 'deadHouse', G.houses[old?.house ?? -1]?.name);
+      }
+      c.liege = l;
+    }
   }
 }

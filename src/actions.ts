@@ -14,7 +14,7 @@ import { marriageTreaty } from './treaties';
 import {
   G, C, has, kin, living, isLanded, remember, opinion, vassalsOf, topLiege, tierOf, titlesOf, countiesOf,
   realmCounties, realmMembers, log, link, klink, chance, rnd, clamp, newId, why, gossip, adjacentCounties,
-  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf, marriageBloc, affinity, treaties, treatyStrength,
+  courtOf, bordering, houseHead, age, isAbove, primaryTitle, fmt, canSwearTo, homageOwed, kingdomOf, marriageBloc, affinity, treaties, treatyStrength, groupOf, cultureOf,
 } from './core';
 export { atWar };
 
@@ -599,6 +599,7 @@ export function marry(actor: number, a: number, b: number, force = false): Res {
   if (A.sex === B.sex) return no('Must be a man and a woman.');
   if (age(A) < 15 || age(B) < 15) return no('Too young to wed (betrothal comes later in the prototype).');
   if (A.house === B.house) return no('Same house.');
+  if ((groupOf(cultureOf(A)) === 'arab') !== (groupOf(cultureOf(B)) === 'arab')) return no('They are of different faiths.');
   if ((A.betrothed !== undefined && A.betrothed !== b) || (B.betrothed !== undefined && B.betrothed !== a)) return no('Already promised to another.');
   const w = marryWillingness(actor, a, b);
   const head = houseHead(B.house) ?? B;
