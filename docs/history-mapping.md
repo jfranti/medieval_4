@@ -1,0 +1,126 @@
+# History mapping: what in the game comes from what in the record
+
+The game does not script history. It gives characters the kinds of actions
+that medieval lords actually took, with the reactions those actions provoked,
+and lets the 1125 start play out. This file lists each action type and the
+12th–14th century events it was modelled on, so that emergent results can be
+checked against the record.
+
+Each action belongs to a **base type** (see `src/actions.ts`, `src/history.ts`).
+A base type says who cares about the act and how much: vassals, kin, the pious,
+witnesses, the dispossessed. Particular actions scale or override that.
+
+## The reign of Edward II as a test case
+
+Edward II (r. 1307–1327) runs through almost every mechanism below, which is
+why it is the test case:
+
+| Event | Year | Game mechanism |
+|---|---|---|
+| Gaveston's elevation, magnates' fury | 1307–08 | Upstart multiplier: favour heaped on a low-born favourite costs the giver opinion with every great vassal |
+| Gaveston exiled at the barons' demand | 1308, 1311 | EXILE, forced through COERCION |
+| The Ordinances | 1311 | CONSTRAINT: `ordinances` binds the ruler (no wars, grants or revocations without the magnates) |
+| Edward repudiates the Ordinances | 1312, 1322 | `defy_ordinances`, a BETRAYAL; the magnates rise |
+| Gaveston executed by Warwick and Lancaster | 1312 | EXECUTION without the king's leave; blood feud with the king |
+| Lancaster executed after Boroughbridge | 1322 | EXECUTION of a rebel magnate; kin and the pious remember it |
+| Mortimer escapes the Tower | 1323 | ESCAPE |
+| Isabella and Mortimer invade | 1326 | Exile restoration war (`War.for`), backed by a host ruler |
+| Edward deposed for his son | 1327 | DEPOSITION: needs half the vassals hostile and the heir's consent; the fallen king is kept prisoner |
+| Edward III a minor; Mortimer rules | 1327–30 | REGENCY: a guardian holds the child's lands and marriage, skims, can be overthrown |
+
+## Action types and their sources
+
+### EXILE
+Banishment from the realm: lands forfeit, the exile lives at a foreign host's
+court and remains a claimant who can come back with an army.
+*Sources:* Gaveston (1308, 1311); Henry of Bolingbroke (1398); Thomas Becket's
+self-exile (1164); the Despensers (1321).
+
+### EXECUTION
+Putting a noble or a hostage to death. Kin keep the grudge for generations;
+killing kin, a child or a hostage brings excommunication.
+*Sources:* Gaveston (1312); Thomas of Lancaster (1322); the Despensers (1326);
+Arthur of Brittany (1203, by rumour at John's hand); hostages blinded at
+Bridgnorth and hanged at Bedford-era sieges.
+
+### COERCION and CONSTRAINT
+Magnates force a ruler to yield by threat of arms, or bind him by ordinances to
+the advice of a council. A ruler who repudiates them is an oath-breaker.
+*Sources:* Magna Carta (1215) and its repudiation; the Provisions of Oxford
+(1258); the Ordinances of 1311.
+
+### DEPOSITION
+Unmaking a crowned ruler and setting up the heir. It requires broad hostility
+among the magnates and an heir who consents.
+*Sources:* Edward II (1327); Richard II (1399); Adolf of Nassau (1298); Sancho II
+of Portugal (1245); in this game's start, the Anarchy's claim that Stephen held
+Mathilde's throne.
+
+### ANNULMENT
+An heirless ruler sets aside his wife. Her lands go with her, and she may marry
+his rival.
+*Sources:* Louis VII and Eleanor of Aquitaine (1152), after which Aquitaine
+passed to Henry of Anjou; Philip II and Ingeborg (1193).
+
+### ESCAPE
+Breaking out of captivity.
+*Sources:* Mortimer from the Tower (1323); Empress Mathilde across the ice from
+Oxford (1142); Richard I's ransom rather than escape is the counter-example.
+
+### CHURCH
+Excommunication for killing kin, children or hostages, or for adultery; penance
+to lift it. Pious vassals refuse to march for an excommunicate.
+*Sources:* Henry II's penance at Canterbury (1174); Philip I excommunicated over
+Bertrade (1094); Raymond VI of Toulouse (1208).
+
+### CALAMITY
+Famine and pestilence strike regions. A lord can open the granaries (costly,
+loved) or let them starve (hated).
+*Sources:* The Great Famine (1315–17); the Black Death (1348–50), here at a low
+yearly chance so it can arrive early.
+
+### REGENCY
+A child ruler under a guardian: the lord by right of wardship, else the mother,
+an uncle or a magnate. Guardians skim revenues, marry the ward into their own
+house, and may plot. A rival can seize the guardianship.
+*Sources:* William Marshal's regency for Henry III (1216); Blanche of Castile for
+Louis IX (1226); Mortimer for Edward III (1327); the sale of wardships under
+Henry II and John.
+
+### GUARANTEE
+Hostages given as surety for a peace, returned when it expires. A hostage held
+by an enemy stops the giver making war on the holder.
+*Sources:* William Marshal as a child hostage at Newbury (1152); the hostages of
+the Treaty of Falaise (1174).
+
+### The upstart multiplier
+Favour shown to someone of low rank or recent arrival costs more with the great
+vassals than the same favour shown to one of their own.
+*Sources:* Gaveston; the Despensers; Hugh de Burgh's fall (1232).
+
+## Betrothals and marriage blocs
+
+Children are promised young, above all heirs and heiresses, and wed at sixteen.
+A marriage moves the bride into her husband's household and creates a marriage
+treaty between the houses, which ends when either spouse dies.
+*Sources:* Henry the Young King betrothed to Margaret of France as infants
+(1158), with the Vexin as dowry; Eleanor of Aquitaine's two marriages.
+
+## Treaty decay
+
+Nothing is eternal. Each treaty loses strength every season, slowly while the
+lords who swore it live and quickly once they are dead; a marriage treaty lasts
+exactly as long as the marriage. This stops the map locking into two great
+blocs, as alliances in the period rarely outlived their makers.
+*Sources:* the Angevin–Capetian truces, renewed and broken with each new king;
+the Treaty of Le Goulet (1200), dead within two years.
+
+## The map at 1125
+
+The start covers the Angevin, Capetian and Anglo-Norman lands, Brittany, Wales,
+the Rhône and Provence (the Kingdom of Arles held by the emperor Lothaire),
+the Empire's western edge, Flanders and the Vexin, Christian Iberia including
+the County of Portugal, and the Almoravid frontier in al-Andalus. Historic
+claims (England over Wales, Aragon over Lleida, Castile over Valencia,
+Barcelona over Tortosa) give the AI reasons to fight where the record shows
+fighting.
