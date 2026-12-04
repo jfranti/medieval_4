@@ -9,7 +9,7 @@
  * All performed actions are recorded in G.acts so the game can tally them per house and
  * per base type (reputation, AI personality, later: achievements, laws, legitimacy...).
  */
-import { Character, County, Title, CouncilSeat, HoldingKind } from './model';
+import { Character, County, Title, CouncilSeat, HoldingKind, War } from './model';
 import { marriageTreaty } from './treaties';
 import {
   G, C, has, kin, living, isLanded, remember, opinion, vassalsOf, topLiege, tierOf, titlesOf, countiesOf,
@@ -675,7 +675,7 @@ export function finishBuild(k: County) {
   log(`${kind === 'abbey' ? 'An abbey was endowed' : `The ${kind} was expanded`} at ${klink(k)} by ${link(actor)}.`, 'build', [actor]);
 }
 
-export function startWar(att: number, def: number, kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation' | 'deposition', county?: County, title?: number, forWhom?: number) {
+export function startWar(att: number, def: number, kind: War['kind'], county?: County, title?: number, forWhom?: number) {
   if (G.wars.some(w => (w.attacker === att && w.defender === def) || (w.attacker === def && w.defender === att))) return;
   const w = { id: newId(), kind, title, for: forWhom, attacker: att, defender: def, county: county?.id, score: 0, started: G.turn, attackers: [att], defenders: [def], log: [] as string[] };
   G.wars.push(w);

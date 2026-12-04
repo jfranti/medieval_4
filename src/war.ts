@@ -7,6 +7,7 @@ import { perform, sever } from './actions';
 import { killChar } from './life';
 import { depose, takeHostage } from './history';
 import { makeTreaty } from './treaties';
+import { winThrone, loseThrone } from './thrones';
 
 
 export function retinueOf(lord: number, only?: number[]): Retinue {
@@ -211,6 +212,11 @@ export function endWar(w: War, outcome: 'att' | 'def' | 'white') {
     if (w.kind === 'confiscation' && w.title !== undefined) { const t = G.titles.find(x => x.id === w.title); if (t?.repudiated !== undefined) { t.repudiated = undefined; log(`The old homage for ${t.short} stands, as before the war.`, 'politics', [A.id, D.id]); } }
     log(`The war between ${link(A)} and ${link(D)} ended in a white peace.`, 'war', [A.id, D.id]);
     makeTreaty('peace', A.house, D.house, [A.id, D.id], undefined, 'White peace');
+    return;
+  }
+  if (w.kind === 'throne' && w.title !== undefined) {
+    const t = G.titles.find(x => x.id === w.title)!;
+    if (outcome === 'att') winThrone(w, t); else loseThrone(w, t);
     return;
   }
   if (w.kind === 'deposition') {

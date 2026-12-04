@@ -99,6 +99,18 @@ vassals than the same favour shown to one of their own.
 *Sources:* Gaveston; the Despensers; Peter des Roches and the Poitevins under
 Henry III (1232–34).
 
+### Weak thrones
+A throne is weak when it stands empty, when its ruler is a child, a captive or
+an exile, holds under a third of its lands, or is wholly foreign to its people.
+The strongest lord of the land's own culture (at least two counties, half again
+the ruler's strength, holding or bordering its lands) may claim it: acclaimed
+if it is empty, by a throne war if someone sits on it. An empty crown that none
+of its people can claim passes after two years to whoever rules its seat.
+*Sources:* Stephen of Blois seizing the English crown while Mathilde was abroad
+(1135); Owain Gwynedd's rise as the strongest Welsh prince (1137); Hugh Capet
+acclaimed by the Frankish magnates over the last Carolingian (987); Gwynedd
+absorbed by the English crown after 1283.
+
 ## Betrothals and marriage blocs
 
 Children are promised young, above all heirs and heiresses, and wed at sixteen.

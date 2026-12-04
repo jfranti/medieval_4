@@ -100,9 +100,9 @@ export interface Plot {
 
 export interface War {
   id: number;
-  kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation' | 'deposition';
+  kind: 'claim' | 'independence' | 'reclaim' | 'conquest' | 'confiscation' | 'deposition' | 'throne';
   for?: number;            // fought on behalf of someone else: an exile to restore, an heir to crown
-  title?: number;          // confiscation: the title being seized
+  title?: number;          // confiscation or throne: the title being seized
   attacker: number;
   defender: number;
   county?: number;         // goal

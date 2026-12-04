@@ -8,6 +8,7 @@ import * as A from './actions';
 import * as F from './family';
 import * as H from './history';
 import * as T from './treaties';
+import * as TH from './thrones';
 import { warTick } from './war';
 import { lifeTick, killChar, heirsOf } from './life';
 import { incidents } from './incidents';
@@ -138,6 +139,11 @@ export function endSeason() {
     kind: 'info', a: r, text: `Famine in ${region[0].name} and the lands about it. Your people are starving.`,
     options: [{ label: `Open the granaries (${10 * region.filter(k => realmCounties(r).includes(k)).length} gold)`, act: 'famine_relief' }, { label: 'Keep the granaries shut', act: 'hoard' }],
   }) });
+  TH.throneTick((who, t, why) => pushDecision({
+    kind: 'info', a: who, c: t.id,
+    text: `The throne of ${t.short} is weak: ${why}. You are the strongest lord of its people, and could claim it${t.holder !== undefined && C(t.holder)?.alive ? ` from ${link(t.holder)} by war` : ''}.`,
+    options: [{ label: t.holder !== undefined && C(t.holder)?.alive ? 'Claim the throne by war' : 'Take the empty throne', act: 'claim_throne' }, { label: 'Let it be', act: 'claim_throne_no' }],
+  }), isPlayer);
   F.regencyTick((c, g, s) => pushDecision({
     kind: 'marriage', a: g.id, b: c.id, c: s.id,
     text: `Your guardian ${link(g)} means to promise your hand to ${link(s)} (${age(s)}), of ${g.sex === 'M' ? 'his' : 'her'} own house.`,
@@ -487,6 +493,13 @@ export function resolveDecision(id: number, act: string, arg?: number): string {
     case 'marry_yes': return (age(C(d.b!)) < 15 || age(C(d.c!)) < 15 ? F.betroth(d.a!, d.b!, d.c!, true) : A.marry(d.a!, d.b!, d.c!, true)).msg;
     case 'famine_relief': { const cost = 10 * Math.max(1, G.counties.filter(k => k.famine && k.famine > G.turn && realmCounties(P).includes(k)).length); if (C(P).gold < cost) return 'Not enough gold.'; C(P).gold -= cost; A.perform('famine_relief', { actor: P }); return 'The granaries are opened.'; }
     case 'hoard': A.perform('hoard', { actor: P }); return 'The granaries stay shut.';
+    case 'claim_throne': {
+      const t = G.titles.find(x => x.id === d.c); if (!t) return '';
+      const why = TH.throneWeakness(t); if (!why || !TH.throneClaimants(t).some(x => x.id === P)) return 'The moment has passed.';
+      if (t.holder !== undefined && C(t.holder)?.alive && G.wars.some(x => (x.attacker === P && x.defender === t.holder) || (x.attacker === t.holder && x.defender === P))) return 'You are already at war with them.';
+      TH.claimThrone(P, t, why); return t.holder === P ? `You are acclaimed to the throne of ${t.short}.` : `You claim the throne of ${t.short}.`;
+    }
+    case 'claim_throne_no': return 'You let the moment pass.';
     case 'betroth_yes': return (age(C(d.b!)) >= 15 && age(C(d.c!)) >= 15 ? A.marry(d.a!, d.b!, d.c!, true) : F.betroth(d.a!, d.b!, d.c!, true)).msg;
     case 'marry_no': remember(d.a!, { about: P, text: 'Refused my marriage offer', value: -10, fade: 20 }); return 'Refused.';
     case 'pet_grant': { const k = G.counties.find(x => x.id === arg)!; return A.grantCounty(P, k, d.a!).msg; }
