@@ -193,7 +193,23 @@ export function tierOf(id: number): number {
   if (ts.length) return Math.max(...ts.map(t => t.tier));
   return G.counties.some(k => k.holder === id) ? 2 : 0;
 }
+/** which pope this person obeys: in a schism, their overlord's choice (the player's own if they choose) */
+export function popeOf(c: Character): number | undefined {
+  const P = G.papacy; if (!P) return undefined;
+  const p = P.pope !== undefined && G.chars[P.pope]?.alive ? P.pope : undefined;
+  const a = P.anti !== undefined && G.chars[P.anti]?.alive ? P.anti : undefined;
+  if (a === undefined || p === undefined) return p ?? a;
+  if (c.id === a || c.id === p) return c.id;
+  const top = G.chars[topLiege(c.id)] ?? c;
+  if (top.id === G.player && (P.obey === p || P.obey === a)) return P.obey;
+  if (choosing) return p;   // opinion of a pope itself depends on obedience: do not loop
+  choosing = true;
+  try { return opinion(top.id, a) > opinion(top.id, p) + 10 ? a : p; } finally { choosing = false; }
+}
+let choosing = false;
 export function rank(c: Character): { title: string; tier: number } {
+  if (c.cleric && c.id === G.papacy?.pope) return { title: 'Pope', tier: 5 };
+  if (c.cleric && c.id === G.papacy?.anti) return { title: 'Antipope', tier: 5 };
   const M = c.sex === 'M';
   const tier = tierOf(c.id);
   const pt = titlesOf(c.id).sort((a, b) => b.tier - a.tier)[0];
@@ -205,6 +221,8 @@ export function rank(c: Character): { title: string; tier: number } {
 }
 export function primaryTitle(id: number) { return titlesOf(id).sort((a, b) => b.tier - a.tier)[0]; }
 export function styleOf(c: Character): string {
+  if (c.cleric && (c.id === G.papacy?.pope || c.id === G.papacy?.anti)) return c.id === G.papacy?.pope ? 'Bishop of Rome' : 'Antipope';
+  if (c.cleric) return c.liege !== undefined ? `Churchman at the court of ${C(c.liege)?.name ?? '?'}` : 'Churchman';
   const t = primaryTitle(c.id);
   if (t) return `${rank(c).title} of ${t.short}`;
   const k = countiesOf(c.id)[0];
@@ -329,7 +347,13 @@ export function opinionParts(of: number, about: number): OpinionPart[] {
   else if (k === 'sibling') parts.push({ text: 'Sibling', value: 10 });
   else if (k === 'house') parts.push({ text: 'Same house', value: 5 });
   else { const f = affinity(a, b); if (f) parts.push(f); }
-  if (b.excommunicated !== undefined && has(a, 'pious')) parts.push({ text: 'Excommunicate', value: -15 });
+  if (b.excommunicated !== undefined && has(a, 'pious')) {
+    // the devout shun only those cast out by the pope they themselves obey
+    const by = b.excommunicatedBy; if (by === undefined || !C(by)?.alive || popeOf(a) === by) parts.push({ text: 'Excommunicate', value: -15 });
+  }
+  if (b.cleric && (b.id === G.papacy?.pope || b.id === G.papacy?.anti) && has(a, 'pious') && !a.cleric) {
+    if (popeOf(a) === b.id) parts.push({ text: 'Holy Father', value: 20 }); else if (G.papacy?.anti !== undefined) parts.push({ text: 'Schismatic pope', value: -20 });
+  }
   // a pact binds the heads of the two houses, as strongly as it still stands
   if (a.house !== b.house && houseHead(a.house)?.id === a.id && houseHead(b.house)?.id === b.id) {
     const ts = treaties().filter(t => (t.a === a.house && t.b === b.house) || (t.a === b.house && t.b === a.house));

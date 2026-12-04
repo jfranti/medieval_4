@@ -81,7 +81,7 @@ export const randSkills = (base = 6) => sk(ri(2, base + 6), ri(2, base + 6), ri(
 interface CharSpec {
   key: string; name: string; house: string; sex?: Sex; born: number; traits?: Trait[];
   skills?: Record<Skill, number>; father?: string; mother?: string; spouse?: string; liege?: string;
-  epithet?: string; gold?: number; prestige?: number; dead?: number; culture?: string; bastard?: boolean;
+  epithet?: string; gold?: number; prestige?: number; dead?: number; culture?: string; bastard?: boolean; cleric?: boolean;
 }
 
 export function makeChar(o: Partial<Character> & { name: string; house: number; sex: Sex; born: number }): Character {
@@ -94,6 +94,8 @@ export function makeChar(o: Partial<Character> & { name: string; house: number; 
   G.chars[c.id] = c;
   return c;
 }
+/** a house by name, founded if no such house exists yet */
+export function houseNamed(n: string): House { return Object.values(G.houses).find(h => h.name === n) ?? addHouse(n, hsl(), hsl(true)); }
 export function addHouse(name: string, color: string, color2: string): House {
   const h: House = { id: newId(), name, color, color2, prestige: 0 };
   G.houses[h.id] = h; return h;
@@ -369,7 +371,7 @@ const NATIVE: Record<string, string> = {
   Mons: 'Avesnes', Bruges: 'Gistel', 'Saint-Quentin': 'Guise', Guimarães: 'Sousa', Coimbra: 'Bragança', Santiago: 'Andrade',
   Lleida: 'Banu Tujib', Tortosa: 'Banu Sumadih', Valencia: 'Banu Mardanish',
   Córdoba: 'Banu Hamdin', Seville: 'Banu Abbad', Turin: 'Biandrate', Genoa: 'Doria', Milan: 'Crivelli', Venice: 'Dandolo', Florence: 'Uberti',
-  Rome: 'Pierleoni', Naples: 'Caracciolo', Salerno: 'Sanseverino', Palermo: 'Banu Thumna',
+  Naples: 'Caracciolo', Salerno: 'Sanseverino', Palermo: 'Banu Thumna',
 };
 
 const PEOPLE: CharSpec[] = [
@@ -543,6 +545,11 @@ const PEOPLE: CharSpec[] = [
   { key: 'wrn', name: 'Guarnieri', house: 'Ancona', born: 1080, traits: ['brave', 'greedy'], liege: 'lo3', culture: 'german' },
   // Rome: the Frangipani hold the city and the papacy's ear; the counts of Tusculum hold the hills
   { key: 'lfr', name: 'Leone', house: 'Frangipane', born: 1075, traits: ['ambitious', 'deceitful', 'wrathful'], skills: sk(9, 10, 9, 13), culture: 'roman', gold: 300, prestige: 300 },
+  // the Church: Pope Honorius, made by the Frangipani; the Pierleoni, converted Jewish bankers, and their cardinal son
+  { key: 'hon', name: 'Lamberto', house: 'Scannabecchi', born: 1060, epithet: 'Honorius II', traits: ['calm', 'deceitful'], skills: sk(5, 13, 10, 11), culture: 'lombard', gold: 300, prestige: 800, cleric: true },
+  { key: 'pl1', name: 'Pietro', house: 'Pierleoni', born: 1060, epithet: 'Leonis', traits: ['greedy', 'ambitious'], skills: sk(5, 12, 15, 10), culture: 'roman', gold: 700, prestige: 250, liege: 'lfr' },
+  { key: 'ppl', name: 'Pietro', house: 'Pierleoni', born: 1090, father: 'pl1', traits: ['ambitious', 'proud'], skills: sk(4, 14, 10, 11), culture: 'roman', liege: 'pl1', cleric: true, prestige: 200 },
+  { key: 'gpp', name: 'Gregorio', house: 'Papareschi', born: 1090, traits: ['pious', 'calm'], skills: sk(4, 12, 8, 9), culture: 'roman', liege: 'lfr', cleric: true, prestige: 150 },
   { key: 'tol', name: 'Tolomeo', house: 'Tuscolo', born: 1095, traits: ['proud', 'brave'], culture: 'roman' },
   // the Norman south: the sons of Tancred of Hauteville and their rivals
   { key: 'tcd', name: 'Tancrède', house: 'Hauteville', born: 980, dead: 1041 },
@@ -601,7 +608,7 @@ export function newGame(seed: number, startKey: string): Game {
   for (const p of PEOPLE) {
     const c = makeChar({
       name: p.name, house: houseFor(p.house).id, sex: p.sex ?? 'M', born: p.born, epithet: p.epithet,
-      historical: true, gold: p.gold ?? ri(15, 40), prestige: p.prestige ?? ri(50, 200), culture: p.culture ?? HOUSE_CULTURE[p.house] ?? 'french', bastard: p.bastard,
+      historical: true, gold: p.gold ?? ri(15, 40), prestige: p.prestige ?? ri(50, 200), culture: p.culture ?? HOUSE_CULTURE[p.house] ?? 'french', bastard: p.bastard, ...(p.cleric ? { cleric: true } : {}),
       ...(p.traits ? { traits: p.traits } : {}), ...(p.skills ? { skills: p.skills } : {}),
     });
     if (p.dead) { c.alive = false; c.died = p.dead; noteDeath(); }
@@ -822,6 +829,16 @@ export function newGame(seed: number, startKey: string): Game {
   remember(K.pis.id, { about: K.emb.id, text: 'Rivals for Corsica and the sea', value: -40, fade: 0 });
   remember(K.lfr.id, { about: K.tol.id, text: 'The Tusculans are the Empire\'s dogs', value: -30, fade: 0 });
   remember(K.tol.id, { about: K.lfr.id, text: 'The Frangipani rule Rome by fear', value: -30, fade: 0 });
+  // the Holy See at 1125
+  g.papacy = { pope: K.hon.id, names: { Innocent: 2, Anacletus: 2, Celestine: 2, Lucius: 2, Eugene: 3, Anastasius: 4, Adrian: 4, Alexander: 3, Victor: 4, Gregory: 8, Urban: 3, Clement: 3, Paschal: 3, Callixtus: 3, Gelasius: 3, Honorius: 3 } };
+  K.pl1.native = g.counties.find(k => k.seat === 'Rome')!.id;
+  remember(K.hon.id, { about: K.lfr.id, text: 'Made me Pope, with swords in the Lateran', value: 40, fade: 0 });
+  remember(K.hon.id, { about: K.lo3.id, text: 'The Concordat holds: a dutiful emperor', value: 25, fade: 0 });
+  remember(K.hon.id, { about: K.rg2.id, text: 'A greedy Norman who covets Apulia', value: -20, fade: 0 });
+  remember(K.hon.id, { about: K.pl1.id, text: 'His son was to be Pope, not I', value: -20, fade: 0 });
+  remember(K.pl1.id, { about: K.lfr.id, text: 'Stole the election from my son', value: -40, fade: 0 });
+  remember(K.ppl.id, { about: K.hon.id, text: 'Sits on the throne meant for me', value: -30, fade: 0, secret: true });
+  remember(K.rg2.id, { about: K.ppl.id, text: 'A cardinal who might be bought', value: 15, fade: 0, secret: true });
   remember(K.vis.id, { about: K.lo3.id, text: 'An emperor has no business in Milan', value: -20, fade: 0 });
   remember(K.hdv.id, { about: K.rg2.id, text: 'My sister Adelaide\'s son', value: 30, fade: 0 });
   remember(K.rg2.id, { about: K.hdv.id, text: 'My mother\'s brother', value: 25, fade: 0 });

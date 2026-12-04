@@ -23,6 +23,7 @@ export function betroth(actor: number, a: number, b: number, force = false): Res
   if (!A?.alive || !B?.alive) return no('They must be alive.');
   if (A.spouse !== undefined || B.spouse !== undefined) return no('Already married.');
   if (A.betrothed !== undefined || B.betrothed !== undefined) return no('Already promised to another.');
+  if (A.cleric || B.cleric) return no('A churchman cannot marry.');
   if (A.sex === B.sex) return no('Must be a boy and a girl.');
   if (A.house === B.house) return no('Same house.');
   if ((groupOf(cultureOf(A)) === 'arab') !== (groupOf(cultureOf(B)) === 'arab')) return no('They are of different faiths.');

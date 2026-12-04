@@ -10,17 +10,17 @@ const yr = year;
 /** heir by male-preference primogeniture among children, then siblings, then house */
 export function heirsOf(c: Character): Character[] {
   const order = (a: Character, b: Character) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1);
-  const alive = (ids: number[]) => ids.map(C).filter(x => x?.alive && !x.bastard);
+  const alive = (ids: number[]) => ids.map(C).filter(x => x?.alive && !x.bastard && !x.cleric);
   const kids = alive(c.children).sort(order);
   const f = c.father !== undefined ? C(c.father) : undefined;
   const sib = f ? alive(f.children).filter(x => x.id !== c.id).sort(order) : [];
-  const grandkids = kids.length ? [] : c.children.map(C).flatMap(d => d ? d.children.map(C) : []).filter(x => x?.alive);
+  const grandkids = kids.length ? [] : c.children.map(C).flatMap(d => d ? d.children.map(C) : []).filter(x => x?.alive && !x.cleric);
   const near = new Set([...kids, ...sib]);
   // nephews and nieces: the children of the dead man's brothers and sisters, by either parent
   const nephews = f ? [...new Set(f.children.filter(id => id !== c.id).flatMap(s => C(s)?.children ?? []))].map(C)
-    .filter(x => x?.alive && !x.bastard && !near.has(x)).sort(order) : [];
+    .filter(x => x?.alive && !x.bastard && !x.cleric && !near.has(x)).sort(order) : [];
   const nep = new Set(nephews);
-  const houseRest = living().filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !near.has(x) && !nep.has(x)).sort(order);
+  const houseRest = living().filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !x.cleric && !near.has(x) && !nep.has(x)).sort(order);
   return [...kids, ...grandkids, ...sib, ...nephews, ...houseRest];
 }
 

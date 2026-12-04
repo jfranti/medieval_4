@@ -55,6 +55,8 @@ export interface Character {
   regency?: { guardian: number; since: number; took: number };   // a child ruler's guardian, and what they have skimmed
   exiled?: { by: number; since: number; from?: number };          // banished: from whose realm, and from which county
   excommunicated?: number;  // turn of excommunication
+  excommunicatedBy?: number; // the pope who cast them out
+  cleric?: boolean;          // a churchman: no wife, no heirs, no lands of his own
   wed?: number;             // turn of the current marriage
   hostageOf?: { holder: number; from: number; until: number };   // a child given as surety for a peace
 }
@@ -184,6 +186,17 @@ export interface Game {
   titles: Title[];
   acts: ActRecord[];
   treaties?: Treaty[];
+  papacy?: Papacy;
+}
+
+/** the Holy See: the Pope, a rival in schism, an empty throne and who stands for it */
+export interface Papacy {
+  pope?: number; anti?: number;
+  vacant?: number;                                   // turn the throne fell empty
+  obey?: number;                                     // the player's choice in a schism
+  names?: Record<string, number>;                    // next regnal number of each papal name
+  cands?: { cand: number; patron: number; why: string; weight: number }[];
+  backing?: Record<number, number>;                  // gold spent for each candidate
 }
 
 /** A pact between two houses. Nothing is eternal: a treaty loses strength each season, and faster

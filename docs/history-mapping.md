@@ -169,3 +169,50 @@ Sanbonifacio at Verona, Gherardesca at Pisa, Aldobrandeschi in the Maremma, the
 Wernerids at Ancona, and the Ventimiglia counts at Nice. The communes' consuls
 are represented as lords. The same goes for the Almoravid governors of Seville,
 Lisbon, Badajoz and Murcia, and for Tashfin at Granada.
+
+## The Papacy
+
+The Pope is a person, not a force of nature. At 1125 he is Honorius II
+(Lamberto Scannabecchi), made Pope in 1124 by the swords of Leone Frangipane.
+He likes the Frangipani and the Emperor and distrusts Roger of Sicily and the
+Pierleoni. Pietro Pierleoni (1060), the converted Jewish banker, is at Rome with
+his son Cardinal Pietro, the future Anacletus II, and Cardinal Gregorio
+Papareschi, the future Innocent II, is a Frangipani client. Churchmen are
+flagged `cleric`. They do not marry, inherit or hold fiefs.
+
+**Elections.** When a Pope dies, each patron puts forward a churchman: the lord
+of Rome, the heads of the Frangipani and the Pierleoni, and the Emperor. A
+patron uses a cleric of his own house or court if he has one and otherwise
+finds one. The weight of each candidate comes from the patron's standing, the
+Pierleoni's gold and the gold princes spend on him, plus chance. The player is
+asked whether to back a candidate (100 gold). Losing patrons resent the winner.
+
+**Schism.** If the runner-up comes within a fifth of the winner and his patron
+is ambitious, proud or deceitful, the faction may set up its own pope, as in
+1130. Each ruler then obeys one pope: an AI realm follows its top liege's
+opinion, and the player chooses (and can switch). The devout shun only those
+excommunicated by the pope they obey, and the other pope reads to them as a
+schismatic. The schism ends when either pope dies.
+
+**Levers.** All are paid to the Pope you obey, and each turns on his opinion of
+you:
+- gifts to Rome (+14, fading);
+- an excommunication of an enemy (100 gold; he must favour you by 30 and think
+  far less of them; if he refuses, the gold is lost);
+- legitimising a bastard (60 gold, favour 10);
+- a royal crown for an independent duke of four or more counties (200 gold;
+  favour 40 from a Pope, 10 from an antipope, who needs friends). Kings whose
+  lands the new kingdom touches resent it;
+- an annulment, which now needs the Pope's assent (he refuses if the wife's
+  family stands higher with him) and 50 gold.
+
+A Pope who hates you can refuse penance. A Pope overlooks open adultery in his
+friends, and may curse a great prince he loathes or a lord of Rome who turns
+on him.
+
+In the test runs, a Pierleoni pope often wins the first election and later
+crowns Roger, as Anacletus did in 1130. Popes elected after that come from
+whoever holds Rome or from the Emperor.
+
+(Fixed alongside this: the adultery excommunication had never fired, because it
+looked for a memory text that the game never writes.)

@@ -3,11 +3,12 @@ import {
   G, setGame, C, age, has, living, isLanded, countiesOf, vassalsOf, courtOf, opinion, opinionParts, apparentOpinion,
   demeanour, seesThrough, income, demesneLimit, realmCounties, tierOf, titlesOf, styleOf, rank, kin, houseHead,
   countyIncome, countyLevy, fmt, councilSkill, isAbove, adjacentCounties, memStrength, primaryTitle, why, homageOwed, homageDue, CULTURES, cultureOf,
-  marriageBloc, closeKin,
+  marriageBloc, closeKin, landedLords, remember,
 } from './core';
 import * as A from './actions';
 import * as F from './family';
 import * as HX from './history';
+import * as PP from './papacy';
 import { newGame, START_HOUSES } from './setup';
 import { endSeason, resolveDecision, AMBITION_TEXT } from './sim';
 import { drawMap, countyAt, MapMode, view, centreOn, MW as MAP_W, MH as MAP_H } from './map';
@@ -318,7 +319,7 @@ function selfActions(): string {
   if (me.spouse !== undefined) out.push(btn('Seek an annulment', () => confirmAct('annul', { actor: P, target: me.spouse! }, `Set aside ${C(me.spouse!).name}`, () => HX.annul(P), countiesOf(me.spouse!).length ? `<b class="neg">${esc(C(me.spouse!).name)}'s lands go with her.</b>` : ''), me.excommunicated !== undefined ? 'The Church will not hear you' : undefined));
   const kids = me.children.map(C).filter(x => x?.alive);
   out.push(btn('Find a match for your kin', () => {
-    const singles = living().filter(x => x.house === me.house && x.spouse === undefined && age(x) >= 15);
+    const singles = living().filter(x => x.house === me.house && !x.cleric && x.spouse === undefined && age(x) >= 15);
     choose('Whom do you wish to marry off?', singles, x => `${esc(x.name)} (${age(x)})`, x => {
       const pool = living().filter(y => y.house !== x.house && y.sex !== x.sex && y.spouse === undefined && age(y) >= 15 && Math.abs(age(y) - age(x)) < 15)
         .map(y => ({ y, w: A.marryWillingness(P, x.id, y.id) })).sort((a, b) => (tierOf(houseHead(b.y.house)?.id ?? b.y.id) - tierOf(houseHead(a.y.house)?.id ?? a.y.id)) || b.w.score - a.w.score).slice(0, 12);
@@ -328,6 +329,42 @@ function selfActions(): string {
   }));
   void kids;
   return out.join('');
+}
+
+/** the Pope: who he is, how he stands with you, and what your gold can buy from him */
+function holySeeBlock(P: number): string {
+  const me = C(P); if (!PP.christian(me)) return '';
+  const p = PP.pope(), a = PP.antipope();
+  if (!p && !a) return `<h3>The Holy See</h3><p class="fine">The throne of Saint Peter is empty${G.papacy?.cands?.length ? `: ${G.papacy.cands.map(x => cl(x.cand)).join(', ')} stand for election` : ''}.</p>`;
+  const f = PP.favour(me); const mine = f.p;
+  const who = (x: Character) => `${cl(x)} <small>${esc(x.epithet ?? '')} · aged ${age(x)}</small> ${sgn(opinion(x.id, P))}`;
+  const acts: string[] = [];
+  if (mine) {
+    acts.push(btn('Send gifts to Rome (50 gold)', () => confirmAct('gift_rome', { actor: P, target: mine.id }, `Send 50 gold to ${mine.name}`, () => PP.giftToRome(P)), me.gold < 50 ? 'Not enough gold' : undefined));
+    acts.push(btn(`Ask for an excommunication (${PP.excommCost} gold)`, () => {
+      const ts = landedLords().filter(x => x.id !== P && PP.christian(x) && x.excommunicated === undefined && tierOf(x.id) >= 2 && !x.cleric)
+        .map(x => ({ x, o: opinion(mine.id, x.id) })).sort((u, v) => u.o - v.o).slice(0, 14);
+      choose(`Whom should ${mine.name} cast out?`, ts, o => `${esc(o.x.name)} <small>${esc(styleOf(o.x))} · the Pope's opinion ${o.o}</small>`,
+        o => confirmAct('seek_excommunication', { actor: P, target: o.x.id }, `Ask ${mine.name} to excommunicate ${o.x.name}`, () => PP.askExcommunication(P, o.x.id, (id, why, by) => HX.excommunicate(id, why, by)),
+          `He needs to favour you (30 or more; you have ${f.value}) and to think a good deal worse of them than of you. If he refuses, the gold is gone.`),
+        'The Pope does nothing for those he thinks better of than you.');
+    }, me.gold < PP.excommCost ? 'Not enough gold' : f.value < 30 ? `He does not favour you enough (${f.value} of 30)` : undefined));
+    const bastards = living().filter(x => x.bastard && (x.father === P || x.mother === P || x.house === me.house));
+    if (bastards.length) acts.push(btn(`Legitimise a bastard (${PP.legitCost} gold)`, () => choose('Whom should the Pope make legitimate?', bastards, x => `${esc(x.name)} <small>${age(x)}</small>`,
+      x => confirmAct('legitimise', { actor: P, target: x.id }, `Legitimise ${x.name}`, () => PP.legitimise(P, x.id), 'A legitimate child inherits in their turn.')), me.gold < PP.legitCost ? 'Not enough gold' : f.value < 10 ? `He does not favour you enough (${f.value} of 10)` : undefined));
+    const t = PP.crownable(P);
+    if (t) { const need = mine.id === G.papacy?.anti ? 10 : 40;
+      acts.push(btn(`Ask for a royal crown (${PP.crownCost} gold)`, () => confirmAct('papal_crown', { actor: P }, `Ask ${mine.name} to make the ${t.name} a kingdom`, () => PP.askCrown(P), `You would be King of ${t.short}. Kings whose lands it touches will resent it.`),
+        me.gold < PP.crownCost ? 'Not enough gold' : f.value < need ? `He does not favour you enough (${f.value} of ${need})` : undefined)); }
+  }
+  if (p && a && me.liege === undefined) {
+    const other = mine?.id === p.id ? a : p;
+    acts.push(btn(`Obey ${other.epithet ?? other.name} instead`, () => done((() => { G.papacy!.obey = other.id; remember(other.id, { about: P, text: 'Recognised me as Pope', value: 30, fade: 0 }); if (mine) remember(mine.id, { about: P, text: 'Went over to the schismatic', value: -40, fade: 0 }); return `Your lands now obey ${other.epithet ?? other.name}.`; })())));
+  }
+  return `<h3>The Holy See</h3>
+    <p class="fine">${a && p ? 'The Church is in schism. Your vassals obey the pope you obey; the devout shun the other.' : 'The Pope can excommunicate your enemies, dissolve your marriage, legitimise a bastard and make a duke a king, for those he favours.'}</p>
+    <ul class="rels">${p ? `<li>${who(p)} <small>${mine?.id === p.id ? '· you obey him' : ''}</small></li>` : ''}${a ? `<li>${who(a)} <small>antipope${mine?.id === a.id ? ' · you obey him' : ''}</small></li>` : ''}</ul>
+    <div class="acts">${acts.join('')}</div>`;
 }
 
 /** homage you owe for fiefs, and homage owed to your crowns */
@@ -424,6 +461,7 @@ function realmView(): string {
       ? `<p class="fine">Under arms since ${esc(dateStr(me.raised))}: about ${countiesOf(P).reduce((s, k) => s + countyLevy(k), 0)} men, upkeep ${A.upkeep(P)} gold a season.</p>` + btn('Stand down', () => confirmAct('stand_down', { actor: P, county: countiesOf(P)[0] }, 'Send the levies home', () => A.standDown(P)), A.atWar(P) ? 'Not while at war' : undefined)
       : `<p class="fine">At home. Levies raised before a war fight at full strength from the first season; late musters arrive at half strength.</p>` + btn('Raise your levies', () => confirmAct(A.atWar(P) ? 'raise_for_war' : 'raise_levies', { actor: P, county: countiesOf(P)[0] }, 'Raise your levies', () => A.raiseLevies(P), `Upkeep about ${Math.round(countiesOf(P).reduce((s, k) => s + countyLevy(k), 0) / 6) / 10} gold a season. Castles cost ${A.castleUpkeep(P).toFixed(1)} a season regardless.`), countiesOf(P).length ? undefined : 'No lands')}</div>
     ${homageBlock(P)}
+    ${holySeeBlock(P)}
     ${wars ? `<h3>Wars</h3>${wars}` : ''}
     <h3>Council</h3><div class="council">${council}</div>
     ${(() => { const b = marriageBloc(P); return b.length ? `<h3>Joined by marriage</h3><p class="fine">Lords who may ride to your aid, and think twice before fighting you.</p><ul class="rels">${b.map(x => `<li>${shield(x.c.house, 14)} ${cl(x.c)} <small>${esc(x.text)} · ${esc(primaryTitle(x.c.id)?.short ?? countiesOf(x.c.id)[0]?.seat ?? '')}</small> ${sgn(opinion(x.c.id, P))}</li>`).join('')}</ul>` : ''; })()}

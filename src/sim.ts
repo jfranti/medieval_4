@@ -9,6 +9,7 @@ import * as F from './family';
 import * as H from './history';
 import * as T from './treaties';
 import * as TH from './thrones';
+import * as PP from './papacy';
 import { warTick } from './war';
 import { lifeTick, killChar, heirsOf } from './life';
 import { incidents } from './incidents';
@@ -144,6 +145,20 @@ export function endSeason() {
     text: `The throne of ${t.short} is weak: ${why}. You are the strongest lord of its people, and could claim it${t.holder !== undefined && C(t.holder)?.alive ? ` from ${link(t.holder)} by war` : ''}.`,
     options: [{ label: t.holder !== undefined && C(t.holder)?.alive ? 'Claim the throne by war' : 'Take the empty throne', act: 'claim_throne' }, { label: 'Let it be', act: 'claim_throne_no' }],
   }), isPlayer);
+  PP.papacyTick({
+    ask: cands => pushDecision({
+      kind: 'info', a: G.player,
+      text: `The Pope is dead. ${cands.map(f => `${link(f.cand)} is the man of ${f.why}`).join('; ')}. Gold spent in Rome now buys a friend on the throne of Peter.`,
+      options: [...cands.map(f => ({ label: `Back ${f.cand.name} (100 gold)`, act: 'pope_back', arg: f.cand.id })), { label: 'Stay out of it', act: 'pope_back_no' }],
+    }),
+    schism: (p, a) => { if (!PP.christian(C(G.player)) || !isLanded(C(G.player)) || C(G.player).liege !== undefined) return; pushDecision({
+      kind: 'info', a: G.player, b: p.id, c: a.id,
+      text: `Two popes: ${link(p)} at the Lateran and ${link(a)}, the rival elected by his enemies. Every prince must choose whom to obey; your vassals will follow you.`,
+      options: [{ label: `Obey ${p.epithet ?? p.name}`, act: 'obey_pope', arg: p.id }, { label: `Obey ${a.epithet ?? a.name}`, act: 'obey_pope', arg: a.id }],
+    }); },
+    curse: (id, why, by) => H.excommunicate(id, why, by),
+    isPlayer,
+  });
   F.regencyTick((c, g, s) => pushDecision({
     kind: 'marriage', a: g.id, b: c.id, c: s.id,
     text: `Your guardian ${link(g)} means to promise your hand to ${link(s)} (${age(s)}), of ${g.sex === 'M' ? 'his' : 'her'} own house.`,
@@ -189,7 +204,7 @@ export const AMBITION_TEXT: Record<AmbitionKind, string> = {
 
 // ------------------------------------------------------------------ the agent
 function think(c: Character) {
-  if (!chance(0.45)) return;
+  if (!chance(0.45) || (c.cleric && (c.id === G.papacy?.pope || c.id === G.papacy?.anti))) return;
   const id = c.id;
   const landed = isLanded(c);
   // 1. ruler duties
@@ -259,7 +274,7 @@ function grantSurplus(c: Character) {
   const k = own.filter(x => !titlesOf(c.id).some(t => t.seat === x.id)).sort((a, b) => a.holdings.town - b.holdings.town)[0];
   if (!k) return;
   const cands = [...courtOf(c.id), ...living().filter(x => x.house === c.house && !isLanded(x) && x.liege !== c.id)]
-    .filter(x => x.sex === 'M' && age(x) >= 16 && x.prisonerOf === undefined && x.id !== c.id && x.alive);
+    .filter(x => x.sex === 'M' && !x.cleric && age(x) >= 16 && x.prisonerOf === undefined && x.id !== c.id && x.alive);
   if (!cands.length) return;
   const best = cands.sort((a, b) => score(b) - score(a))[0];
   function score(x: Character) { return opinion(c.id, x.id) + (kin(c, x) ? 30 : 0) + x.skills.martial + x.skills.stewardship; }
@@ -337,11 +352,11 @@ function arrangeMarriage(head: Character) {
   // children are promised young, above all heirs and heiresses; wards are their guardian's business
   if (!isLanded(head) && head.house !== G.playerHouse) return;
   const memo = new Memo();
-  const singles = living().filter(x => x.house === head.house && x.spouse === undefined && x.betrothed === undefined && x.prisonerOf === undefined && !x.regency
+  const singles = living().filter(x => x.house === head.house && !x.cleric && x.spouse === undefined && x.betrothed === undefined && x.prisonerOf === undefined && !x.regency
     && (age(x) >= 16 ? age(x) <= 40 : age(x) >= 3 && (memo.heirs(head)[0]?.id === x.id || x.father === head.id) && chance(0.35)));
   const s = pick(singles); if (!s) return;
   const minAge = age(s) < 15 ? 1 : 16;
-  const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && x.betrothed === undefined && !x.regency && age(x) >= minAge && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined && (age(s) >= 15 || age(x) < 30));
+  const pool = living().filter(x => x.house !== s.house && !x.cleric && x.sex !== s.sex && x.spouse === undefined && x.betrothed === undefined && !x.regency && age(x) >= minAge && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined && (age(s) >= 15 || age(x) < 30));
   // a first, cheap cut: the great, the landed and those of a near tongue; the full weighing is for these only
   const cul = cultureOf(head);
   const rough = (x: Character) => memo.realm(houseHead(x.house)?.id ?? x.id) * 4 + (isLanded(x) ? 30 : 0) - cultureDistance(cul, cultureOf(x)) * 15 + rnd() * 20;
@@ -504,6 +519,19 @@ export function resolveDecision(id: number, act: string, arg?: number): string {
       TH.claimThrone(P, t, why); return t.holder === P ? `You are acclaimed to the throne of ${t.short}.` : `You claim the throne of ${t.short}.`;
     }
     case 'claim_throne_no': return 'You let the moment pass.';
+    case 'pope_back': {
+      if (G.papacy?.vacant === undefined || !G.papacy.cands?.some(x => x.cand === arg)) return 'The cardinals have already chosen.';
+      if (C(P).gold < 100) return 'Not enough gold.';
+      C(P).gold -= 100; PP.back(arg!, P, 100); return `Your gold works for ${C(arg!).name} among the cardinals.`;
+    }
+    case 'pope_back_no': return 'You leave Rome to the Romans.';
+    case 'obey_pope': {
+      if (!C(arg!)?.alive) return 'He is dead.';
+      G.papacy!.obey = arg; const other = arg === G.papacy!.pope ? G.papacy!.anti : G.papacy!.pope;
+      remember(arg!, { about: P, text: 'Recognised me as Pope', value: 30, fade: 0 });
+      if (other !== undefined) remember(other, { about: P, text: 'Obeys the schismatic', value: -30, fade: 0 });
+      return `Your lands obey ${C(arg!).epithet ?? C(arg!).name}.`;
+    }
     case 'betroth_yes': return (age(C(d.b!)) >= 15 && age(C(d.c!)) >= 15 ? A.marry(d.a!, d.b!, d.c!, true) : F.betroth(d.a!, d.b!, d.c!, true)).msg;
     case 'marry_no': remember(d.a!, { about: P, text: 'Refused my marriage offer', value: -10, fade: 20 }); return 'Refused.';
     case 'pet_grant': { const k = G.counties.find(x => x.id === arg)!; return A.grantCounty(P, k, d.a!).msg; }

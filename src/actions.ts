@@ -412,6 +412,7 @@ export function grantCounty(actor: number, k: County, to: number): Res {
   if (countiesOf(actor).length <= 1) return no('You would have no land left.');
   if (!canAct(T) || (T.liege !== actor && to !== actor && !kin(A, T))) return no('Must be a vassal, courtier or kin.');
   if (k.occupiedBy) return no('County is occupied.');
+  if (T.cleric) return no('A churchman holds no fief of his own.');
   k.holder = to;
   if (T.liege !== actor) T.liege = actor;
   perform('grant_county', { actor, target: to, county: k });
@@ -597,6 +598,7 @@ export function marryWillingness(actor: number, mine: number, theirs: number): {
 export function marry(actor: number, a: number, b: number, force = false): Res {
   const A = C(a), B = C(b);
   if (A.spouse !== undefined || B.spouse !== undefined) return no('Already married.');
+  if (A.cleric || B.cleric) return no('A churchman cannot marry.');
   if (A.sex === B.sex) return no('Must be a man and a woman.');
   if (age(A) < 15 || age(B) < 15) return no('Too young to wed (betrothal comes later in the prototype).');
   if (A.house === B.house) return no('Same house.');

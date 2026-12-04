@@ -12,6 +12,7 @@ import {
 } from './core';
 import { BASE_TYPES, ACTIONS, BaseType, perform, startWar, Res, ok, no, appoint, upstartHook } from './actions';
 import { killChar, heirsOf } from './life';
+import * as PP from './papacy';
 
 Object.assign(BASE_TYPES, {
   EXILE: {
@@ -168,17 +169,24 @@ export function execute(actor: number, who: number): Res {
 }
 
 // ---- the Church -------------------------------------------------------------------------
-export function excommunicate(id: number, why: string) {
-  const c = C(id); if (!c?.alive || c.excommunicated !== undefined) return;
-  c.excommunicated = G.turn;
+/** cast out of the Church, by the given pope or by the one this sinner obeys */
+export function excommunicate(id: number, why: string, by?: number) {
+  const c = C(id); if (!c?.alive || c.excommunicated !== undefined || c.cleric) return;
+  const p = by !== undefined ? C(by) : PP.favour(c).p;
+  if (!p?.alive) return;                                        // no pope, no anathema
+  c.excommunicated = G.turn; c.excommunicatedBy = p.id;
   perform('excommunication', { actor: id });
-  log(`The Pope excommunicated ${link(c)} for ${why}.`, 'politics', [id]);
+  remember(id, { about: p.id, text: 'Cast me out of the Church', value: -40, fade: 0 });
+  log(`${PP.pn(p)} excommunicated ${link(c)} for ${why}.`, 'politics', [id, p.id]);
 }
 export function penance(id: number): Res {
   const c = C(id); if (c.excommunicated === undefined) return no('Not excommunicated.');
   const cost = 80 + tierOf(id) * 20;
   if (c.gold < cost) return no(`Penance costs ${cost} gold in gifts to the Church.`);
-  c.gold -= cost; c.excommunicated = undefined;
+  const by = c.excommunicatedBy !== undefined && C(c.excommunicatedBy)?.alive ? C(c.excommunicatedBy) : undefined;
+  if (by && opinion(by.id, id) < -60) return no(`${by.name} will not lift the sentence: he hates you too much. Win his favour, or outlive him.`);
+  c.gold -= cost; c.excommunicated = undefined; c.excommunicatedBy = undefined;
+  if (by) { by.gold += cost; remember(by.id, { about: id, text: 'Humbled himself before me', value: 15, fade: 40 }); }
   perform('penance', { actor: id });
   log(`${link(c)} walked barefoot to do penance, and was received back into the Church.`, 'politics', [id]);
   return ok('Absolved.');
@@ -190,6 +198,9 @@ export function annul(actor: number): Res {
   const A = C(actor); const W = A.spouse !== undefined ? C(A.spouse) : undefined;
   if (!W) return no('Not married.');
   if (A.excommunicated !== undefined) return no('The Church will not hear an excommunicate.');
+  const refused = PP.annulmentAssent(actor); if (refused) return no(refused);
+  if (A.gold < PP.annulCost) return no(`The Curia's fees are ${PP.annulCost} gold.`);
+  const pope = PP.favour(A).p; A.gold -= PP.annulCost; if (pope) pope.gold += PP.annulCost;
   A.spouse = undefined; W.spouse = undefined; A.wed = W.wed = undefined;
   const wife = A.sex === 'M' ? W : A, hus = A.sex === 'M' ? A : W;
   // she goes home, and her lands go with her (though her lord may still be the king)
@@ -302,13 +313,16 @@ export function historyTick(decide: { famine?: (ruler: number, region: County[])
     if (yrs < 8 || (age(w) < 34 && w.children.some(k => C(k)?.alive))) continue;
     let p = 0.04; if (has(c, 'ambitious')) p *= 2; if (has(c, 'cynical')) p *= 1.5; if (has(c, 'pious') || has(c, 'honest')) p *= 0.4;
     if (isLanded(w) && countiesOf(w.id).length > 0) p *= 0.3; // her lands would go with her
-    if (chance(p)) annul(c.id);
+    if (c.gold >= PP.annulCost + 30 && chance(p)) annul(c.id);
   }
   // excommunication for adultery: a married ruler who keeps a mistress in the open
   for (const c of living()) {
     if (!isLanded(c) || c.excommunicated !== undefined || tierOf(c.id) < 2) continue;
-    const open = c.memories.some(m => m.text === 'Lover' && m.about !== c.spouse && C(m.about)?.alive && (c.spouse !== undefined || C(m.about).spouse !== undefined));
-    if (open && chance(0.04)) excommunicate(c.id, `living openly with ${C(c.memories.find(m => m.text === 'Lover' && m.about !== c.spouse)!.about).name}`);
+    // an affair is open once a wronged spouse has found it out
+    const lover = c.memories.find(m => m.text === 'Secret lover' && m.about !== c.spouse && C(m.about)?.alive)?.about;
+    const open = lover !== undefined && [c, C(lover)].some(x => x.spouse !== undefined && C(x.spouse)?.memories.some(m => m.text === 'Unfaithful to me' && m.about === x.id));
+    const f = PP.favour(c); if (!f.p || f.value > 40) continue;   // the Pope overlooks the sins of his friends
+    if (open && chance(0.04)) excommunicate(c.id, `living openly with ${C(lover!).name}`);
   }
   // ordinances: the magnates bind a ruler they hate, if together they outweigh him
   for (const t of G.titles.filter(x => x.tier >= 3 && x.holder !== undefined && !x.constrained)) {
