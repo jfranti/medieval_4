@@ -447,6 +447,7 @@ export function createDuchy(actor: number, to: number, seatCounty: County): Res 
   if (T.liege !== actor) return no('Must be your direct vassal.');
   if (seatCounty.holder !== to) return no('Seat must be held by the recipient.');
   if (seatCounty.within !== undefined) return no('A lordship cannot be a ducal seat: choose a county.');
+  if (G.titles.some(t => t.tier >= 3 && t.seat === seatCounty.id)) return no('That county is already the seat of a greater title.');
   const land = realmCounties(to);
   if (land.filter(k => k.within === undefined).length < 2) return no('Recipient needs a realm of at least two counties (lordships do not count).');
   A.gold -= 100;

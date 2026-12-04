@@ -30,6 +30,14 @@ NAMES.welsh = [['Owain', 'Cadwaladr', 'Rhys', 'Maredudd', 'Madog', 'Gruffudd', '
 NAMES.andalusi = [['Ali', 'Yusuf', 'Muhammad', 'Abd Allah', 'Ahmad', 'Ibrahim', 'Yahya', 'Tashfin', 'Umar', 'Sulayman'], ['Fatima', 'Zaynab', 'Aisha', 'Maryam', 'Hafsa', 'Ruqayya']];
 NAMES.flemish = [['Thierry', 'Baudouin', 'Arnoul', 'Robert', 'Guillaume', 'Philippe', 'Gautier', 'Gérard'], ['Sibylle', 'Gertrude', 'Clémence', 'Marguerite', 'Richilde', 'Adèle']];
 NAMES.aragonese = NAMES.navarrese = NAMES.galician = NAMES.castilian;
+NAMES.italian = [['Guido', 'Ugo', 'Ottone', 'Alberto', 'Ranieri', 'Lamberto', 'Gerardo', 'Ildebrando', 'Pietro', 'Giovanni', 'Uberto', 'Arduino', 'Corrado', 'Bonifacio', 'Manfredo', 'Obizzo'],
+  ['Matilde', 'Berta', 'Adelaide', 'Ermengarda', 'Sofia', 'Imilia', 'Gisla', 'Beatrice', 'Willa', 'Agnese']];
+NAMES.venetian = [['Domenico', 'Vitale', 'Pietro', 'Ordelaffo', 'Sebastiano', 'Orio', 'Enrico', 'Giovanni', 'Marino'], ['Felicita', 'Maria', 'Agnese', 'Elena', 'Cristina']];
+NAMES.roman = [['Leone', 'Cencio', 'Pietro', 'Giovanni', 'Tolomeo', 'Oddone', 'Gregorio', 'Stefano', 'Romano'], ['Bona', 'Teodora', 'Marozia', 'Stefania', 'Imilia']];
+NAMES.campanian = NAMES.apulian = [['Sergio', 'Giordano', 'Pandolfo', 'Landolfo', 'Gisulfo', 'Atenolfo', 'Riccardo', 'Grimoaldo', 'Guaimario', 'Giovanni'],
+  ['Gaitelgrima', 'Sichelgaita', 'Aloara', 'Emma', 'Maria', 'Teodora']];
+NAMES.greek = [['Nikolaos', 'Basileios', 'Georgios', 'Christodoulos', 'Leon', 'Ioannes', 'Theodoros', 'Eugenios', 'Michael'], ['Eirene', 'Anna', 'Theodora', 'Maria', 'Zoe', 'Helena']];
+NAMES['siculo-arab'] = NAMES.andalusi;
 const LESSER_BY: Record<string, string[]> = {
   norman: ['Beaumont', 'Clare', 'Mandeville', 'Ferrers', 'Bigod', 'Percy', 'Lacy', 'Mowbray', 'Vere', 'Bohun', 'Tosny', 'Giffard'],
   english: ['Beaumont', 'Clare', 'Percy', 'Lacy', 'Mowbray', 'Neville', 'Stuteville'],
@@ -40,6 +48,10 @@ const LESSER_BY: Record<string, string[]> = {
   breton: ['Penthièvre', 'Léon', 'Fougères', 'Vitré', 'Dinan'],
   german: ['Zähringen', 'Lenzburg', 'Wettin', 'Ballenstedt'],
   brythonic: ['Ednyfed', 'Cadwgan', 'Bleddyn', 'Elystan', 'Cynfyn'],
+  italian: ['Malaspina', 'Pallavicino', 'Da Camino', 'Carrara', 'Torelli', 'Avvocati', 'Cadolingi', 'Ubertini', 'Da Romano', 'Biandrate'],
+  venetian: ['Dandolo', 'Morosini', 'Falier', 'Contarini', 'Badoer', 'Polani'],
+  'italo-norman': ['Aquila', 'Conversano', 'Sanseverino', 'Avenel', 'Molise', 'Lecce', 'Ariano', 'Sarno', 'Montescaglioso', 'Buonalbergo'],
+  greek: ['Maleinos', 'Taronites', 'Kamateros', 'Doukas', 'Melissenos'],
   arab: ['Banu Mardanish', 'Banu Tujib', 'Banu Qasi', 'Banu Sumadih', 'Banu Razin'],
 };
 const poolKey = <T>(table: Record<string, T>, cul?: string): T | undefined => cul ? table[cul] ?? table[groupOf(cul)] : undefined;
@@ -105,6 +117,9 @@ const HOUSES: [string, string, string][] = [
   ['Strathearn', '#c4a03a', '#6a1a1a'], ['Galloway', '#3a3a3a', '#e8e0c8'],
   ['Jiménez', '#7a1a3a', '#e8c33a'], ['Ivrea', '#2a4a8a', '#e8c33a'], ['Lara', '#5a3a7a', '#e9e2cf'], ['Chalon', '#a8342a', '#e8c33a'],
   ['Supplinburg', '#1a1a1a', '#e8c33a'],
+  ['Hauteville', '#2a5aa8', '#e8e0c8'], ['Aleramici', '#e8e0c8', '#b0141c'], ['Michiel', '#2a4a8a', '#f0e6c8'], ['Frangipane', '#b0141c', '#f0c93a'],
+  ['Drengot', '#5a2a6a', '#e8c33a'], ['Embriaco', '#c42a2a', '#f4f0e4'], ['Visconti', '#3a6fa8', '#e8e0c8'], ['Este', '#2a6a9a', '#f0f0f0'],
+  ['Gherardesca', '#2a2a2a', '#d8b02a'], ['Guidi', '#b0402a', '#e8d8a0'], ['Aldobrandeschi', '#d8b02a', '#2a6a3a'], ['Alferanite', '#6a8a2a', '#f0e6c8'],
 ];
 
 const HOUSE_CULTURE: Record<string, string> = {
@@ -118,6 +133,10 @@ const HOUSE_CULTURE: Record<string, string> = {
   Meschin: 'anglo-norman', Roumare: 'anglo-norman', FitzJohn: 'anglo-norman', Brus: 'anglo-norman', Boulogne: 'french',
   Léon: 'breton', Fougères: 'breton', Aberffraw: 'welsh', Mathrafal: 'welsh', Dinefwr: 'welsh', Windsor: 'anglo-norman', Albon: 'burgundian',
   Forez: 'burgundian', Staufen: 'german', Lorraine: 'french', Louvain: 'flemish', Hainaut: 'french', Flandre: 'flemish', Vermandois: 'french',
+  Hauteville: 'italo-norman', Drengot: 'italo-norman', Loritello: 'italo-norman', Aleramici: 'lombard', Embriaco: 'lombard', Visconti: 'lombard', Sanbonifacio: 'lombard',
+  Este: 'lombard', Michiel: 'venetian', Scheyern: 'german', Guidi: 'tuscan', Gherardesca: 'tuscan', Aldobrandeschi: 'tuscan', Ancona: 'german',
+  Frangipane: 'roman', Tuscolo: 'roman', Sergi: 'campanian', "Sant'Agata": 'campanian', Alferanite: 'apulian', 'Banu Hammud': 'siculo-arab',
+  Vintimille: 'toulousain', Massufa: 'andalusi', 'Banu Wazir': 'andalusi', 'Banu Tahir': 'andalusi',
   Portugal: 'galician', Traba: 'galician', 'Banu Ghaniya': 'andalusi', 'Banu Hud': 'andalusi', Lamtuna: 'andalusi',
 };
 const SEAT_CULTURE: Record<string, string> = {
@@ -134,6 +153,13 @@ const SEAT_CULTURE: Record<string, string> = {
   Pembroke: 'welsh', Cardiff: 'welsh', Arles: 'toulousain', Avignon: 'toulousain', Grenoble: 'burgundian', Lyon: 'burgundian', Chambéry: 'burgundian',
   Strasbourg: 'german', Nancy: 'french', Aachen: 'german', Leuven: 'flemish', Mons: 'french', Bruges: 'flemish', 'Saint-Omer': 'flemish',
   Guimarães: 'galician', Coimbra: 'galician', Santiago: 'galician', Lleida: 'andalusi', Tortosa: 'andalusi', Valencia: 'andalusi',
+  Nice: 'toulousain', Turin: 'lombard', Casale: 'lombard', Genoa: 'lombard', Milan: 'lombard', Pavia: 'lombard', Verona: 'lombard', Este: 'lombard',
+  Venice: 'venetian', Canossa: 'lombard', Modigliana: 'tuscan', Pisa: 'tuscan', Lucca: 'tuscan', Florence: 'tuscan', Grosseto: 'tuscan',
+  Ancona: 'roman', Spoleto: 'roman', Rome: 'roman', Tusculum: 'roman', Chieti: 'roman', Capua: 'campanian', Naples: 'campanian', Salerno: 'campanian',
+  Melfi: 'apulian', Bari: 'apulian', Taranto: 'apulian', Otranto: 'greek', Cosenza: 'greek', Palermo: 'siculo-arab', Agrigento: 'siculo-arab',
+  Messina: 'greek', Syracuse: 'greek', Paternò: 'greek',
+  Murcia: 'andalusi', Almería: 'andalusi', Granada: 'andalusi', Córdoba: 'andalusi', Calatrava: 'andalusi', Seville: 'andalusi', Silves: 'andalusi',
+  Lisbon: 'andalusi', Badajoz: 'andalusi',
 };
 
 interface CountySpec { name: string; seat: string; lon: number; lat: number; holder: string; coastal?: boolean; h: [number, number, number, number]; culture?: string }
@@ -268,6 +294,49 @@ const COUNTIES: CountySpec[] = [
   { name: 'Lleida', seat: 'Lleida', lon: 0.62, lat: 41.62, holder: 'shd', h: [2, 2, 0, 0] },
   { name: 'Tortosa', seat: 'Tortosa', lon: 0.52, lat: 40.81, holder: 'alm', coastal: true, h: [2, 2, 0, 1] },
   { name: 'Valencia', seat: 'Valencia', lon: -0.45, lat: 39.5, holder: 'wal', coastal: true, h: [3, 2, 0, 2] },
+  { name: 'Murcia', seat: 'Murcia', lon: -1.13, lat: 37.98, holder: 'tah', coastal: true, h: [2, 2, 0, 1] },
+  { name: 'Almería', seat: 'Almería', lon: -2.46, lat: 36.84, holder: 'tsh', coastal: true, h: [2, 2, 0, 3] },
+  { name: 'Granada', seat: 'Granada', lon: -3.6, lat: 37.18, holder: 'tsh', h: [3, 3, 0, 0] },
+  { name: 'Córdoba', seat: 'Córdoba', lon: -4.78, lat: 37.88, holder: 'wal', h: [3, 2, 1, 0] },
+  { name: 'Calatrava', seat: 'Calatrava', lon: -3.83, lat: 38.95, holder: 'wal', h: [0, 3, 0, 0] },
+  { name: 'Seville', seat: 'Seville', lon: -5.98, lat: 37.39, holder: 'umr', coastal: true, h: [3, 2, 1, 2] },
+  { name: 'Algarve', seat: 'Silves', lon: -8.44, lat: 37.19, holder: 'umr', coastal: true, h: [1, 2, 0, 1] },
+  { name: 'Lisbon', seat: 'Lisbon', lon: -9.14, lat: 38.72, holder: 'wzr', coastal: true, h: [2, 2, 0, 3] },
+  { name: 'Badajoz', seat: 'Badajoz', lon: -6.97, lat: 38.88, holder: 'wzr', h: [2, 2, 0, 0] },
+  // Italy: the kingdom of the north, the Church's city, and the Norman south
+  { name: 'Nice', seat: 'Nice', lon: 7.27, lat: 43.7, holder: 'ovn', coastal: true, h: [1, 2, 1, 1] },
+  { name: 'Piedmont', seat: 'Turin', lon: 7.68, lat: 45.07, holder: 'am3', h: [2, 2, 1, 0] },
+  { name: 'Montferrat', seat: 'Casale', lon: 8.45, lat: 45.13, holder: 'rnm', h: [1, 2, 1, 0] },
+  { name: 'Liguria', seat: 'Genoa', lon: 8.93, lat: 44.41, holder: 'emb', coastal: true, h: [3, 1, 1, 3] },
+  { name: 'Lombardy', seat: 'Milan', lon: 9.19, lat: 45.46, holder: 'vis', h: [3, 2, 2, 0] },
+  { name: 'Pavia', seat: 'Pavia', lon: 9.16, lat: 45.19, holder: 'lo3', h: [2, 1, 2, 0] },
+  { name: 'Verona', seat: 'Verona', lon: 10.99, lat: 45.44, holder: 'sbf', h: [2, 2, 1, 0] },
+  { name: 'Este', seat: 'Este', lon: 11.66, lat: 45.23, holder: 'fol', h: [1, 2, 1, 0] },
+  { name: 'Venice', seat: 'Venice', lon: 12.33, lat: 45.44, holder: 'dog', coastal: true, h: [3, 1, 2, 3] },
+  { name: 'Emilia', seat: 'Canossa', lon: 10.45, lat: 44.58, holder: 'cnt', h: [1, 3, 1, 0] },
+  { name: 'Romagna', seat: 'Modigliana', lon: 11.79, lat: 44.16, holder: 'gui', h: [1, 2, 1, 0] },
+  { name: 'Pisa', seat: 'Pisa', lon: 10.4, lat: 43.72, holder: 'pis', coastal: true, h: [3, 1, 2, 3] },
+  { name: 'Lucca', seat: 'Lucca', lon: 10.5, lat: 43.84, holder: 'cnt', h: [2, 1, 1, 0] },
+  { name: 'Florence', seat: 'Florence', lon: 11.25, lat: 43.77, holder: 'cnt', h: [3, 1, 2, 0] },
+  { name: 'Maremma', seat: 'Grosseto', lon: 11.11, lat: 42.76, holder: 'ald', coastal: true, h: [1, 2, 1, 1] },
+  { name: 'Ancona', seat: 'Ancona', lon: 13.5, lat: 43.62, holder: 'wrn', coastal: true, h: [2, 2, 1, 2] },
+  { name: 'Spoleto', seat: 'Spoleto', lon: 12.74, lat: 42.73, holder: 'wrn', h: [1, 2, 2, 0] },
+  { name: 'Rome', seat: 'Rome', lon: 12.48, lat: 41.9, holder: 'lfr', coastal: true, h: [3, 2, 3, 1] },
+  { name: 'Tusculum', seat: 'Tusculum', lon: 12.7, lat: 41.8, holder: 'tol', h: [0, 3, 0, 0] },
+  { name: 'Abruzzo', seat: 'Chieti', lon: 14.17, lat: 42.35, holder: 'rlo', h: [1, 2, 1, 0] },
+  { name: 'Capua', seat: 'Capua', lon: 14.21, lat: 41.11, holder: 'jo2', h: [2, 2, 2, 0] },
+  { name: 'Naples', seat: 'Naples', lon: 14.25, lat: 40.85, holder: 'se7', coastal: true, h: [3, 2, 2, 3] },
+  { name: 'Salerno', seat: 'Salerno', lon: 14.77, lat: 40.68, holder: 'w2a', coastal: true, h: [3, 2, 2, 2] },
+  { name: 'Capitanata', seat: 'Melfi', lon: 15.65, lat: 41.0, holder: 'w2a', h: [1, 3, 1, 0] },
+  { name: 'Bari', seat: 'Bari', lon: 16.87, lat: 41.12, holder: 'gri', coastal: true, h: [3, 1, 2, 2] },
+  { name: 'Taranto', seat: 'Taranto', lon: 17.24, lat: 40.47, holder: 'bo2', coastal: true, h: [2, 2, 1, 2] },
+  { name: 'Otranto', seat: 'Otranto', lon: 18.49, lat: 40.15, holder: 'bo2', coastal: true, h: [1, 2, 1, 1] },
+  { name: 'Calabria', seat: 'Cosenza', lon: 16.25, lat: 39.3, holder: 'rg2', h: [1, 2, 2, 0] },
+  { name: 'Palermo', seat: 'Palermo', lon: 13.36, lat: 38.12, holder: 'rg2', coastal: true, h: [3, 2, 2, 3] },
+  { name: 'Messina', seat: 'Messina', lon: 15.55, lat: 38.19, holder: 'rg2', coastal: true, h: [2, 2, 2, 2] },
+  { name: 'Syracuse', seat: 'Syracuse', lon: 15.29, lat: 37.07, holder: 'hdv', coastal: true, h: [2, 2, 1, 2] },
+  { name: 'Paternò', seat: 'Paternò', lon: 14.9, lat: 37.57, holder: 'hdv', h: [1, 2, 1, 0] },
+  { name: 'Agrigento', seat: 'Agrigento', lon: 13.58, lat: 37.31, holder: 'ham', coastal: true, h: [2, 2, 0, 1] },
 ];
 
 /** lordship seat -> the map county it lies in. Aquitaine is five counties (Poitou, Saintonge, Limousin,
@@ -282,6 +351,7 @@ const WITHIN: Record<string, string> = {
   Canterbury: 'London', Lewes: 'London', Wallingford: 'Winchester', Exeter: 'Gloucester', Lincoln: 'Huntingdon',
   Roxburgh: 'Edinburgh', Kirkcudbright: 'Glasgow', Lochmaben: 'Glasgow', Perth: 'Dunfermline', Aberdeen: 'Elgin',
   'Saint-Pol': 'Quimper', Fougères: 'Rennes', Vannes: 'Nantes', Pembroke: 'Dinefwr', Avignon: 'Arles', Gisors: 'Rouen', 'Saint-Omer': 'Bruges',
+  Pavia: 'Milan', Este: 'Verona', Lucca: 'Pisa', Tusculum: 'Rome', Otranto: 'Taranto', Paternò: 'Syracuse',
 };
 
 /** a family native to each county, named for a castle or place within it */
@@ -298,6 +368,8 @@ const NATIVE: Record<string, string> = {
   Grenoble: 'Sassenage', Lyon: 'Beaujeu', Chambéry: 'Miolans', Strasbourg: 'Ochsenstein', Nancy: 'Lunéville', Aachen: 'Jülich', Leuven: 'Wezemaal',
   Mons: 'Avesnes', Bruges: 'Gistel', 'Saint-Quentin': 'Guise', Guimarães: 'Sousa', Coimbra: 'Bragança', Santiago: 'Andrade',
   Lleida: 'Banu Tujib', Tortosa: 'Banu Sumadih', Valencia: 'Banu Mardanish',
+  Córdoba: 'Banu Hamdin', Seville: 'Banu Abbad', Turin: 'Biandrate', Genoa: 'Doria', Milan: 'Crivelli', Venice: 'Dandolo', Florence: 'Uberti',
+  Rome: 'Pierleoni', Naples: 'Caracciolo', Salerno: 'Sanseverino', Palermo: 'Banu Thumna',
 };
 
 const PEOPLE: CharSpec[] = [
@@ -452,6 +524,47 @@ const PEOPLE: CharSpec[] = [
   { key: 'wal', name: 'Yahya', house: 'Banu Ghaniya', born: 1090, traits: ['brave', 'pious', 'ambitious'], skills: sk(13, 8, 9, 7), culture: 'andalusi', prestige: 400, gold: 150 },
   { key: 'shd', name: 'Sulayman', house: 'Banu Hud', born: 1095, traits: ['deceitful', 'ambitious'], liege: 'wal', culture: 'andalusi' },
   { key: 'alm', name: 'Ali', house: 'Lamtuna', born: 1088, traits: ['brave', 'wrathful'], liege: 'wal', culture: 'andalusi' },
+  { key: 'tsh', name: 'Tashfin', house: 'Lamtuna', born: 1106, traits: ['brave', 'ambitious'], skills: sk(12, 8, 8, 6), liege: 'wal', culture: 'andalusi' },
+  { key: 'umr', name: 'Umar', house: 'Massufa', born: 1080, traits: ['greedy', 'calm'], liege: 'wal', culture: 'andalusi' },
+  { key: 'wzr', name: 'Sidray', house: 'Banu Wazir', born: 1090, traits: ['ambitious', 'deceitful'], liege: 'wal', culture: 'andalusi' },
+  { key: 'tah', name: 'Ahmad', house: 'Banu Tahir', born: 1085, traits: ['content', 'pious'], liege: 'wal', culture: 'andalusi' },
+  // the Kingdom of Italy: an emperor across the Alps, and the cities and marquises who rule in his name
+  { key: 'ovn', name: 'Oberto', house: 'Vintimille', born: 1085, traits: ['greedy', 'brave'], liege: 'rb3', culture: 'toulousain' },
+  { key: 'rnm', name: 'Ranieri', house: 'Aleramici', born: 1084, traits: ['ambitious', 'pious'], skills: sk(9, 9, 8, 7), liege: 'lo3', culture: 'lombard' },
+  { key: 'emb', name: 'Guglielmo', house: 'Embriaco', born: 1088, traits: ['greedy', 'ambitious', 'brave'], skills: sk(10, 10, 12, 9), liege: 'lo3', culture: 'lombard', gold: 300 },
+  { key: 'vis', name: 'Guido', house: 'Visconti', born: 1085, traits: ['proud', 'ambitious'], liege: 'lo3', culture: 'lombard', gold: 250 },
+  { key: 'sbf', name: 'Bonifacio', house: 'Sanbonifacio', born: 1080, traits: ['brave', 'calm'], liege: 'lo3', culture: 'lombard' },
+  { key: 'fol', name: 'Folco', house: 'Este', born: 1070, traits: ['ambitious', 'deceitful'], skills: sk(8, 10, 9, 10), liege: 'lo3', culture: 'lombard' },
+  { key: 'dog', name: 'Domenico', house: 'Michiel', born: 1075, epithet: 'il Doge', traits: ['brave', 'ambitious', 'pious'], skills: sk(12, 11, 13, 8), culture: 'venetian', gold: 600, prestige: 500 },
+  { key: 'cnt', name: 'Konrad', house: 'Scheyern', born: 1085, traits: ['content', 'honest'], skills: sk(8, 9, 9, 6), liege: 'lo3', culture: 'german', prestige: 300 },
+  { key: 'gui', name: 'Guido', house: 'Guidi', born: 1100, epithet: 'Guerra', traits: ['brave', 'ambitious'], liege: 'cnt', culture: 'tuscan' },
+  { key: 'pis', name: 'Ugolino', house: 'Gherardesca', born: 1085, traits: ['greedy', 'proud'], liege: 'lo3', culture: 'tuscan', gold: 300 },
+  { key: 'ald', name: 'Ildebrandino', house: 'Aldobrandeschi', born: 1078, traits: ['proud', 'vengeful'], liege: 'cnt', culture: 'tuscan' },
+  { key: 'wrn', name: 'Guarnieri', house: 'Ancona', born: 1080, traits: ['brave', 'greedy'], liege: 'lo3', culture: 'german' },
+  // Rome: the Frangipani hold the city and the papacy's ear; the counts of Tusculum hold the hills
+  { key: 'lfr', name: 'Leone', house: 'Frangipane', born: 1075, traits: ['ambitious', 'deceitful', 'wrathful'], skills: sk(9, 10, 9, 13), culture: 'roman', gold: 300, prestige: 300 },
+  { key: 'tol', name: 'Tolomeo', house: 'Tuscolo', born: 1095, traits: ['proud', 'brave'], culture: 'roman' },
+  // the Norman south: the sons of Tancred of Hauteville and their rivals
+  { key: 'tcd', name: 'Tancrède', house: 'Hauteville', born: 980, dead: 1041 },
+  { key: 'rgu', name: 'Robert', house: 'Hauteville', born: 1015, epithet: 'Guiscard', father: 'tcd', dead: 1085 },
+  { key: 'rg1', name: 'Roger', house: 'Hauteville', born: 1031, epithet: 'Bosso', father: 'tcd', dead: 1101 },
+  { key: 'rbo', name: 'Roger', house: 'Hauteville', born: 1060, epithet: 'Borsa', father: 'rgu', dead: 1111 },
+  { key: 'bo1', name: 'Bohémond', house: 'Hauteville', born: 1054, father: 'rgu', dead: 1111 },
+  { key: 'w2a', name: 'Guillaume', house: 'Hauteville', born: 1095, father: 'rbo', traits: ['content', 'pious', 'craven'], skills: sk(6, 8, 7, 5), culture: 'italo-norman', prestige: 500, gold: 200, spouse: 'gai' },
+  { key: 'gai', name: 'Gaitelgrima', house: "Sant'Agata", sex: 'F', born: 1098, liege: 'w2a', culture: 'campanian' },
+  { key: 'rg2', name: 'Roger', house: 'Hauteville', born: 1095, father: 'rg1', traits: ['ambitious', 'deceitful', 'calm'], skills: sk(10, 13, 14, 12), liege: 'w2a', culture: 'italo-norman', prestige: 600, gold: 500, spouse: 'elv' },
+  { key: 'elv', name: 'Elvira', house: 'Jiménez', sex: 'F', born: 1100, father: 'a6', liege: 'rg2', culture: 'castilian' },
+  { key: 'rgj', name: 'Roger', house: 'Hauteville', born: 1118, father: 'rg2', mother: 'elv', liege: 'rg2', culture: 'italo-norman' },
+  { key: 'tcs', name: 'Tancrède', house: 'Hauteville', born: 1119, father: 'rg2', mother: 'elv', liege: 'rg2', culture: 'italo-norman' },
+  { key: 'afc', name: 'Alfonso', house: 'Hauteville', born: 1121, father: 'rg2', mother: 'elv', liege: 'rg2', culture: 'italo-norman' },
+  { key: 'bo2', name: 'Bohémond', house: 'Hauteville', born: 1108, father: 'bo1', traits: ['brave', 'proud', 'ambitious'], skills: sk(12, 8, 6, 6), liege: 'w2a', culture: 'italo-norman' },
+  { key: 'hdv', name: 'Henri', house: 'Aleramici', born: 1075, epithet: 'del Vasto', traits: ['greedy', 'calm'], liege: 'rg2', culture: 'lombard' },
+  { key: 'ham', name: 'Ibrahim', house: 'Banu Hammud', born: 1085, traits: ['calm', 'content'], liege: 'rg2', culture: 'siculo-arab' },
+  { key: 'rlo', name: 'Robert', house: 'Loritello', born: 1085, traits: ['ambitious', 'brave', 'deceitful'], liege: 'w2a', culture: 'italo-norman' },
+  { key: 'jo2', name: 'Jourdain', house: 'Drengot', born: 1080, traits: ['brave', 'greedy'], skills: sk(11, 8, 8, 7), culture: 'italo-norman', prestige: 350 },
+  { key: 'rbc', name: 'Robert', house: 'Drengot', born: 1105, father: 'jo2', traits: ['brave', 'proud'], liege: 'jo2', culture: 'italo-norman' },
+  { key: 'se7', name: 'Sergio', house: 'Sergi', born: 1090, traits: ['calm', 'content'], culture: 'campanian', gold: 200 },
+  { key: 'gri', name: 'Grimoaldo', house: 'Alferanite', born: 1080, traits: ['ambitious', 'proud', 'vengeful'], culture: 'apulian', prestige: 200 },
   { key: 'pla', name: 'Pedro', house: 'Lara', born: 1080, traits: ['ambitious', 'deceitful', 'brave'], skills: sk(10, 9, 8, 12), liege: 'urr', culture: 'castilian', prestige: 250 },
 ];
 
@@ -469,6 +582,8 @@ export const START_HOUSES: StartHouse[] = [
   { house: 'Dunkeld', key: 'dv1', difficulty: 'Two crowns', blurb: 'David, King of Scots, was raised at Henry\'s court and is his man for Huntingdon. The mormaers find him too French, and Óengus of Moray thinks the throne is his.' },
   { house: 'Ivrea', key: 'a7', difficulty: 'Heir', blurb: 'Alfonso, twenty, holds Toledo while his mother Queen Urraca rules León and Castile with her lover at her side. Her former husband, the Battler of Aragon, holds Castilian land.' },
   { house: 'Moray', key: 'oen', difficulty: 'Claimant', blurb: 'Óengus of Moray, grandson of a king, holds the north and owes a usurper nothing but hatred.' },
+  { house: 'Hauteville', key: 'rg2', difficulty: 'Upstart', blurb: 'Roger, Count of Sicily, rules a rich island of Greeks, Arabs and Normans, and is the man of his feeble, childless cousin the Duke of Apulia. All of Guiscard\'s inheritance could be his.' },
+  { house: 'Michiel', key: 'dog', difficulty: 'Merchant', blurb: 'Doge Domenico Michiel is home from taking Tyre. Venice is rich, answers to no king, and has no land to spare.' },
   { house: 'Anjou', key: 'fu5', difficulty: 'Rival', blurb: 'Count Foulques rules Anjou and Touraine on Aquitaine\'s northern border, and he wants more.' },
 ];
 
@@ -520,14 +635,16 @@ export function newGame(seed: number, startKey: string): Game {
   const IBERIA = ['Pamplona', 'Jaca', 'Huesca', 'Zaragoza', 'Tudela', 'Urgell', 'Barcelona', 'Girona'];
   const WALES = ['Bangor', 'Mathrafal', 'Dinefwr'];
   const PORTUGAL = ['Guimarães', 'Coimbra'];
-  const ANDALUS = ['Lleida', 'Tortosa', 'Valencia'];
+  const ANDALUS = ['Lleida', 'Tortosa', 'Valencia', 'Murcia', 'Almería', 'Granada', 'Córdoba', 'Calatrava', 'Seville', 'Silves', 'Lisbon', 'Badajoz'];
+  const ITALY = ['Pavia', 'Milan', 'Turin', 'Casale', 'Genoa', 'Verona', 'Este', 'Canossa', 'Modigliana', 'Florence', 'Pisa', 'Lucca', 'Grosseto', 'Ancona', 'Spoleto'];
+  const SOUTH = ['Rome', 'Tusculum', 'Venice', 'Chieti', 'Capua', 'Naples', 'Salerno', 'Melfi', 'Bari', 'Taranto', 'Otranto', 'Cosenza', 'Palermo', 'Messina', 'Syracuse', 'Paternò', 'Agrigento'];
   const GERMANY = ['Aachen', 'Strasbourg', 'Nancy', 'Leuven', 'Mons'];
-  const ARLES = ['Besançon', 'Dole', 'Arles', 'Avignon', 'Grenoble', 'Lyon', 'Chambéry'];
+  const ARLES = ['Besançon', 'Dole', 'Arles', 'Avignon', 'Nice', 'Grenoble', 'Lyon', 'Chambéry'];
   const ENGLAND = ['Cardiff', 'Pembroke', 'London', 'Winchester', 'Canterbury', 'Lewes', 'Wallingford', 'Gloucester', 'Exeter', 'Huntingdon', 'Lincoln', 'Chester', 'York', 'Carlisle', 'Bamburgh'];
   const SCOTLAND = ['Edinburgh', 'Roxburgh', 'Glasgow', 'Dunfermline', 'Perth', 'Aberdeen', 'Elgin', 'Kirkcudbright', 'Lochmaben'];
   const CASTILE = ['León', 'Burgos', 'Lara', 'Valladolid', 'Segovia', 'Toledo', 'Soria', 'Santiago', ...PORTUGAL];
   const EMPIRE = ['Besançon', 'Dole'];
-  const notFrance = new Set([...IBERIA, ...ENGLAND, ...SCOTLAND, ...CASTILE, ...EMPIRE, ...WALES, ...ANDALUS, ...GERMANY, ...ARLES, 'Nájera']);
+  const notFrance = new Set([...IBERIA, ...ENGLAND, ...SCOTLAND, ...CASTILE, ...EMPIRE, ...WALES, ...ANDALUS, ...GERMANY, ...ARLES, ...ITALY, ...SOUTH, 'Nájera']);
   mk('Kingdom of France', 'France', 4, 'lo6', 'Paris', g.counties.map(k => k.seat).filter(x => !notFrance.has(x)), '#1f3f8f');
   mk('Kingdom of England', 'England', 4, 'he1', 'London', ENGLAND, '#9e1b22');
   g.titles[g.titles.length - 1].historic = WALES.map(kid);   // the English crown claims overlordship of the Welsh princes
@@ -543,12 +660,12 @@ export function newGame(seed: number, startKey: string): Game {
   mk('Principality of Deheubarth', 'Deheubarth', 3, 'gar', 'Dinefwr', ['Dinefwr'], '#c4a02a');
   g.titles[g.titles.length - 1].rank = ['Prince', 'Princess']; g.titles[g.titles.length - 1].historic = [kid('Pembroke')];
   mk('County of Portugal', 'Portugal', 3, 'ter', 'Guimarães', PORTUGAL, '#2a5a9a');
-  g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
+  g.titles[g.titles.length - 1].rank = ['Count', 'Countess']; g.titles[g.titles.length - 1].historic = [kid('Lisbon')];
   mk('Almoravid Emirate in al-Andalus', 'al-Andalus', 4, 'wal', 'Valencia', ANDALUS, '#1a6a5a');
   g.titles[g.titles.length - 1].rank = ['Emir', 'Emira'];
   mk('County of Flanders', 'Flanders', 3, 'chf', 'Bruges', ['Bruges', 'Saint-Omer'], '#e8c33a');
   g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
-  mk('County of Provence', 'Provence', 3, 'rb3', 'Arles', ['Arles', 'Avignon'], '#f0c419');
+  mk('County of Provence', 'Provence', 3, 'rb3', 'Arles', ['Arles', 'Avignon', 'Nice'], '#f0c419');
   g.titles[g.titles.length - 1].rank = ['Count', 'Countess'];
   g.titles[g.titles.length - 1].heldOf = g.titles.find(t => t.short === 'Arles')!.id;
   mk('County of Burgundy', 'Franche-Comté', 3, 'rn3', 'Besançon', EMPIRE, '#2a4a8a');
@@ -568,6 +685,17 @@ export function newGame(seed: number, startKey: string): Game {
   g.titles[g.titles.length - 1].rank = ['Count', 'Countess']; g.titles[g.titles.length - 1].historic = [kid('Tortosa')];
   mk('Duchy of Aquitaine', 'Aquitaine', 3, 'w9', 'Poitiers', ['Poitiers', 'Lusignan', 'Thouars', 'Châtellerault', 'La Rochelle', 'Saintes', 'Angoulême', 'Limoges', 'Le Dorat', 'Périgueux', 'Clermont'], '#c8a02a');
   mk('Duchy of Gascony', 'Gascony', 3, 'w9', 'Bordeaux', ['Bordeaux', 'Bazas', 'Agen', 'Auch', 'Morlaàs', 'Tarbes', 'Dax', 'Bayonne'], '#b2242a');
+  // Italy
+  mk('Kingdom of Italy', 'Italy', 4, 'lo3', 'Pavia', ITALY, '#4a7a3a');
+  const italy = g.titles[g.titles.length - 1].id;
+  const style = (r: [string, string], heldOf?: number) => { const t = g.titles[g.titles.length - 1]; t.rank = r; if (heldOf !== undefined) t.heldOf = heldOf; };
+  mk('March of Tuscany', 'Tuscany', 3, 'cnt', 'Lucca', ['Lucca', 'Pisa', 'Florence', 'Grosseto', 'Canossa', 'Modigliana'], '#a04a6a'); style(['Margrave', 'Margravine'], italy);
+  mk('March of Montferrat', 'Montferrat', 3, 'rnm', 'Casale', ['Casale'], '#c0303a'); style(['Marquis', 'Marchioness'], italy);
+  mk('Republic of Venice', 'Venice', 3, 'dog', 'Venice', ['Venice'], '#b0242a'); style(['Doge', 'Dogaressa']);
+  mk('Duchy of Apulia and Calabria', 'Apulia', 3, 'w2a', 'Salerno', ['Salerno', 'Melfi', 'Bari', 'Taranto', 'Otranto', 'Cosenza', 'Chieti'], '#2a5aa8');
+  mk('County of Sicily', 'Sicily', 3, 'rg2', 'Palermo', ['Palermo', 'Messina', 'Syracuse', 'Paternò', 'Agrigento'], '#d8a02a'); style(['Count', 'Countess']);
+  mk('Principality of Capua', 'Capua', 3, 'jo2', 'Capua', ['Capua'], '#5a2a6a'); style(['Prince', 'Princess']);
+  mk('Duchy of Naples', 'Naples', 3, 'se7', 'Naples', ['Naples'], '#3a8a9a');
   mk('Duchy of Brittany', 'Brittany', 3, 'co3', 'Nantes', ['Nantes', 'Rennes', 'Quimper', 'Saint-Pol', 'Fougères', 'Vannes'], '#dddddd');
 
   // populate: spouses, children and household knights for landed lords without them
@@ -684,6 +812,20 @@ export function newGame(seed: number, startKey: string): Game {
   // the County of Burgundy owes the Emperor homage it would rather not give
   remember(K.rn3.id, { about: K.lo3.id, text: 'A Saxon emperor has no business in Burgundy', value: -35, fade: 0 });
   remember(K.a7.id, { about: K.rn3.id, text: 'My cousin of Burgundy', value: 15, fade: 0 });
+  // Italy
+  remember(K.gri.id, { about: K.w2a.id, text: 'The Normans are no lords of Bari', value: -35, fade: 0 });
+  remember(K.w2a.id, { about: K.gri.id, text: 'Holds Bari against his duke', value: -25, fade: 0 });
+  remember(K.rg2.id, { about: K.w2a.id, text: 'A feeble duke squanders Guiscard\'s inheritance', value: -15, fade: 0, secret: true });
+  remember(K.bo2.id, { about: K.rg2.id, text: 'Covets my father\'s inheritance', value: -20, fade: 0 });
+  remember(K.rlo.id, { about: K.w2a.id, text: 'A weak duke over better men', value: -20, fade: 0 });
+  remember(K.emb.id, { about: K.pis.id, text: 'Rivals for Corsica and the sea', value: -40, fade: 0 });
+  remember(K.pis.id, { about: K.emb.id, text: 'Rivals for Corsica and the sea', value: -40, fade: 0 });
+  remember(K.lfr.id, { about: K.tol.id, text: 'The Tusculans are the Empire\'s dogs', value: -30, fade: 0 });
+  remember(K.tol.id, { about: K.lfr.id, text: 'The Frangipani rule Rome by fear', value: -30, fade: 0 });
+  remember(K.vis.id, { about: K.lo3.id, text: 'An emperor has no business in Milan', value: -20, fade: 0 });
+  remember(K.hdv.id, { about: K.rg2.id, text: 'My sister Adelaide\'s son', value: 30, fade: 0 });
+  remember(K.rg2.id, { about: K.hdv.id, text: 'My mother\'s brother', value: 25, fade: 0 });
+  remember(K.rnm.id, { about: K.hdv.id, text: 'Our kinsman in Sicily', value: 20, fade: 0 });
   K.al1.claims.push(g.counties.find(k => k.seat === 'Barcelona')!.id);
   K.aj.claims.push(g.counties.find(k => k.seat === 'Carcassonne')!.id);
   K.he1.claims.push(g.counties.find(k => k.seat === 'Chartres')!.id);

@@ -9,19 +9,18 @@ const yr = year;
 
 /** heir by male-preference primogeniture among children, then siblings, then house */
 export function heirsOf(c: Character): Character[] {
-  const kids = c.children.map(C).filter(x => x?.alive && !x.bastard)
-    .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
-  const L = living();
-  const sib = L.filter(x => x.id !== c.id && !x.bastard && x.father !== undefined && x.father === c.father)
-    .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
+  const order = (a: Character, b: Character) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1);
+  const alive = (ids: number[]) => ids.map(C).filter(x => x?.alive && !x.bastard);
+  const kids = alive(c.children).sort(order);
+  const f = c.father !== undefined ? C(c.father) : undefined;
+  const sib = f ? alive(f.children).filter(x => x.id !== c.id).sort(order) : [];
   const grandkids = kids.length ? [] : c.children.map(C).flatMap(d => d ? d.children.map(C) : []).filter(x => x?.alive);
   const near = new Set([...kids, ...sib]);
-  const house = L.filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !near.has(x))
-    .sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
-  const nephews = c.father === undefined ? [] : L.filter(x => !x.bastard && [x.father, x.mother].some(p => p !== undefined && p !== c.id && C(p)?.father === c.father))
-    .filter(x => !near.has(x)).sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === 'M' ? -1 : 1));
+  // nephews and nieces: the children of the dead man's brothers and sisters, by either parent
+  const nephews = f ? [...new Set(f.children.filter(id => id !== c.id).flatMap(s => C(s)?.children ?? []))].map(C)
+    .filter(x => x?.alive && !x.bastard && !near.has(x)).sort(order) : [];
   const nep = new Set(nephews);
-  const houseRest = house.filter(x => !nep.has(x));
+  const houseRest = living().filter(x => x.house === c.house && x.id !== c.id && !x.bastard && !near.has(x) && !nep.has(x)).sort(order);
   return [...kids, ...grandkids, ...sib, ...nephews, ...houseRest];
 }
 

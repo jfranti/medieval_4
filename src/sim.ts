@@ -342,6 +342,10 @@ function arrangeMarriage(head: Character) {
   const s = pick(singles); if (!s) return;
   const minAge = age(s) < 15 ? 1 : 16;
   const pool = living().filter(x => x.house !== s.house && x.sex !== s.sex && x.spouse === undefined && x.betrothed === undefined && !x.regency && age(x) >= minAge && Math.abs(age(x) - age(s)) < 14 && x.prisonerOf === undefined && (age(s) >= 15 || age(x) < 30));
+  // a first, cheap cut: the great, the landed and those of a near tongue; the full weighing is for these only
+  const cul = cultureOf(head);
+  const rough = (x: Character) => memo.realm(houseHead(x.house)?.id ?? x.id) * 4 + (isLanded(x) ? 30 : 0) - cultureDistance(cul, cultureOf(x)) * 15 + rnd() * 20;
+  pool.splice(0, pool.length, ...pool.map(x => ({ x, r: rough(x) })).sort((a, b) => b.r - a.r).slice(0, 40).map(o => o.x));
   const scored = pool.map(x => ({ x, w: A.marryWillingness(head.id, s.id, x.id).score + memo.realm(houseHead(x.house)?.id ?? x.id) * 4 + (isLanded(x) ? 30 : 0) + prospect(x, memo) + bindingValue(head, x) }))
     .filter(o => o.w >= 0).sort((a, b) => b.w - a.w).slice(0, 4);
   const pickd = scored.length ? pick(scored).x : undefined; if (!pickd) return;

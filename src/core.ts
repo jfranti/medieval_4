@@ -54,8 +54,33 @@ export const link = (c: Character | number) => {
 };
 export const klink = (k: County) => `{{${k.id}|${k.seat}}}`;
 
+/** who holds what and who answers to whom, among landed lords. Rebuilt only when a county changes
+ *  hands, a holder dies, or a holder's liege changes: every call checks that cheaply first. */
+let rx: { g: unknown; hold: Int32Array; lg: Int32Array; under: Map<number, Character[]>; byHolder: Map<number, number[]> } | undefined;
+function realmIndex() {
+  const n = G.counties.length;
+  if (rx && rx.g === G && rx.hold.length === n) {
+    let same = true;
+    for (let i = 0; i < n; i++) {
+      const h = G.counties[i].holder, c = G.chars[h];
+      if (rx.hold[i] !== h || rx.lg[i] !== (c?.alive ? c.liege ?? -1 : -2)) { same = false; break; }
+    }
+    if (same) return rx;
+  }
+  const hold = new Int32Array(n), lg = new Int32Array(n);
+  const under = new Map<number, Character[]>(), byHolder = new Map<number, number[]>(); const seen = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const h = G.counties[i].holder, c = G.chars[h];
+    hold[i] = h; lg[i] = c?.alive ? c.liege ?? -1 : -2;
+    const l = byHolder.get(h); if (l) l.push(i); else byHolder.set(h, [i]);
+    if (!c?.alive || seen.has(h)) continue; seen.add(h);
+    if (c.liege !== undefined && c.liege !== c.id) { const u = under.get(c.liege); if (u) u.push(c); else under.set(c.liege, [c]); }
+  }
+  for (const u of under.values()) u.sort((a, b) => a.id - b.id);
+  return (rx = { g: G, hold, lg, under, byHolder });
+}
 export function vassalsOf(id: number): Character[] {
-  return landedLords().filter(c => c.liege === id && c.id !== id).sort((a, b) => a.id - b.id);
+  return [...(realmIndex().under.get(id) ?? [])];
 }
 export function topLiege(id: number): number {
   let c = C(id); let guard = 0;
@@ -64,12 +89,8 @@ export function topLiege(id: number): number {
 }
 /** all landed characters under id (recursive), excluding id */
 export function realmMembers(id: number): Character[] {
+  const { under } = realmIndex();
   const out: Character[] = []; const seen = new Set<number>([id]);
-  const under = new Map<number, Character[]>();
-  for (const c of landedLords()) if (c.liege !== undefined && c.liege !== c.id) {
-    const l = under.get(c.liege); if (l) l.push(c); else under.set(c.liege, [c]);
-  }
-  for (const l of under.values()) l.sort((a, b) => a.id - b.id);
   const stack = [id];
   while (stack.length) {
     const cur = stack.pop()!;
@@ -78,8 +99,10 @@ export function realmMembers(id: number): Character[] {
   return out;
 }
 export function realmCounties(id: number): County[] {
-  const ids = new Set([id, ...realmMembers(id).map(c => c.id)]);
-  return G.counties.filter(k => ids.has(k.holder));
+  const { byHolder } = realmIndex();
+  const ix = [...(byHolder.get(id) ?? [])];
+  for (const m of realmMembers(id)) ix.push(...(byHolder.get(m.id) ?? []));
+  return ix.sort((a, b) => a - b).map(i => G.counties[i]);
 }
 export function isAbove(liege: number, vassal: number): boolean {
   let c = C(vassal); let g = 0;
@@ -116,8 +139,18 @@ export const CULTURES: Record<string, { name: string; group: string; color: stri
   welsh: { name: 'Welsh', group: 'brythonic', color: '#3a8a3a' },
   flemish: { name: 'Flemish', group: 'german', color: '#c9a83a' },
   andalusi: { name: 'Andalusi', group: 'arab', color: '#2a7a6a' },
+  lombard: { name: 'Lombard', group: 'italian', color: '#4a90a0' },
+  venetian: { name: 'Venetian', group: 'italian', color: '#c0703a' },
+  tuscan: { name: 'Tuscan', group: 'italian', color: '#a04a6a' },
+  roman: { name: 'Roman', group: 'italian', color: '#8a2a4a' },
+  campanian: { name: 'Campanian', group: 'italian', color: '#d07a5a' },
+  apulian: { name: 'Apulian', group: 'italian', color: '#b89040' },
+  greek: { name: 'Greek', group: 'greek', color: '#3a5aa0' },
+  'italo-norman': { name: 'Italo-Norman', group: 'norman', color: '#5a6ab0' },
+  'siculo-arab': { name: 'Siculo-Arab', group: 'arab', color: '#2a8a7a' },
 };
-const NEAR_GROUPS = new Set(['oil|norman', 'norman|english', 'occitan|iberian', 'oil|occitan', 'oil|breton', 'english|gaelic', 'oil|german', 'brythonic|english', 'brythonic|breton', 'brythonic|gaelic', 'brythonic|norman']);
+const NEAR_GROUPS = new Set(['oil|norman', 'norman|english', 'occitan|iberian', 'oil|occitan', 'oil|breton', 'english|gaelic', 'oil|german', 'brythonic|english', 'brythonic|breton', 'brythonic|gaelic', 'brythonic|norman',
+  'italian|occitan', 'italian|german', 'italian|norman', 'italian|greek', 'italian|oil', 'greek|arab']);
 export const cultureOf = (c: Character | undefined) => c?.culture ?? 'french';
 export const groupOf = (cul: string) => CULTURES[cul]?.group ?? cul;
 /** 0 same, 1 same group, 2 near groups, 3 foreign */

@@ -137,3 +137,35 @@ the County of Portugal, and the Almoravid frontier in al-Andalus. Historic
 claims (England over Wales, Aragon over Lleida, Castile over Valencia,
 Barcelona over Tortosa) give the AI reasons to fight where the record shows
 fighting.
+
+## Italy at 1125
+
+- **The Kingdom of Italy** is Lothaire's in name, held from Pavia. The real
+  powers are the cities and marquises:
+  - Genoa and Pisa, rivals at sea;
+  - Milan;
+  - Montferrat;
+  - Este and Verona;
+  - Conrad's March of Tuscany, the remains of Matilda's lands;
+  - Ancona and Spoleto.
+- **Venice** is a republic under Doge Domenico Michiel, home from taking Tyre.
+- **Rome** belongs to the Frangipani, with the Pierleoni at their court and the
+  counts of Tusculum in the hills.
+- **The Norman south:**
+  - William II of Apulia is weak and childless;
+  - his cousin Roger II holds Sicily and Calabria and is next in line in the house
+    of Hauteville;
+  - Bohemond II holds Taranto;
+  - Robert of Loritello holds the Abruzzi;
+  - the Drengot princes hold Capua;
+  - Grimoaldo holds Bari against the Normans;
+  - Naples is still an independent duchy.
+- **Sicily** has a Greek and Arab population under Norman lords, with an Arab
+  vassal at Agrigento and Arab families at Palermo's court.
+
+Several Italian rulers are not well recorded for 1125. For these the game uses a
+stand-in head of a real family: Embriaco at Genoa, Visconti at Milan,
+Sanbonifacio at Verona, Gherardesca at Pisa, Aldobrandeschi in the Maremma, the
+Wernerids at Ancona, and the Ventimiglia counts at Nice. The communes' consuls
+are represented as lords. The same goes for the Almoravid governors of Seville,
+Lisbon, Badajoz and Murcia, and for Tashfin at Granada.
